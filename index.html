@@ -5,9 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#d14c23">
 <title>ZEUS · NEXI — PROTEL | Συμφωνία Ποσών</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script>document.documentElement.classList.add('js')</script>
 <style>
 :root{--o:#d14c23;--o2:#a33b1b;--o3:#5e2210;--ol:#e4977f;--tint:#fbf1ed;--ink:#171717;--mut:#6f6b68;--line:#ece7e4;--ease:cubic-bezier(.16,1,.3,1)}
@@ -144,6 +141,29 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .amt-nv{background:#fdf1e3;color:#b54708}
 .amt-np{background:#fdecec;color:#b42318}
 .sw-i{background:#15803d}.sw-m{background:#1d4ed8}.sw-nv{background:#b54708}.sw-np{background:#b42318}
+#report{display:none}
+@media print{
+@page{size:A4;margin:14mm 12mm}
+body{background:#fff!important}
+body>*:not(#report){display:none!important}
+#report{display:block!important;color:#171717;font:11px/1.45 Inter,"Segoe UI",Arial,sans-serif}
+#report img{height:58px;width:auto}
+.rh{display:flex;align-items:center;gap:16px;border-bottom:3px solid #d14c23;padding-bottom:10px}
+.rh h1{margin:0 0 3px;font-size:18px;color:#5e2210}
+.rh p{margin:0;color:#6f6b68;font-size:11px}
+.rs{display:flex;gap:8px;margin:14px 0}
+.rs div{flex:1;border:1px solid #ece7e4;border-radius:8px;padding:7px 9px}
+.rs b{display:block;font-size:15px}
+.rs span{font-size:9.5px;color:#6f6b68}
+.rp h2{margin:16px 0 6px;padding:5px 9px;border-radius:5px;background:#d14c23;color:#fff;font-size:11px;letter-spacing:.08em;text-transform:uppercase;break-after:avoid}
+.rp table{width:100%;border-collapse:collapse;font-size:10.5px}
+.rp thead{display:table-header-group}
+.rp th{background:#faf8f7;text-align:left;font-size:9.5px;text-transform:uppercase;letter-spacing:.06em;color:#6f6b68}
+.rp th,.rp td{border-bottom:1px solid #ece7e4;padding:5px 7px}
+.rp td.n,.rp th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rp tr{break-inside:avoid}
+.rf{margin:10px 0 0;font-size:9.5px;color:#6f6b68}
+}
 </style>
 </head>
 <body>
@@ -186,7 +206,8 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <button class="btn" id="clr">ΚΑΘΑΡΙΣΜΟΣ</button>
 <button class="btn" id="rep">ΕΠΑΝΑΦΟΡΑ</button>
 <label class="field">Μέγιστο πλήθος ποσών ανά συνδυασμό <select id="mk" class="sel"></select></label>
-<button class="btn" id="exp">ΕΞΑΓΩΓΗ ΑΠΟΤΕΛΕΣΜΑΤΩΝ</button>
+<button class="btn" id="pdf">ΕΞΑΓΩΓΗ PDF</button>
+<button class="btn" id="exp">ΕΞΑΓΩΓΗ EXCEL</button>
 <button class="btn" id="det">ΕΜΦΑΝΙΣΗ ΑΝΑΛΥΤΙΚΩΝ ΠΡΑΞΕΩΝ</button>
 </div>
 <div class="prog"><i id="pb"></i></div>
@@ -204,6 +225,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 </div>
 <div id="out"></div>
 </section>
+<div id="report"></div>
 <footer class="foot"><p id="tst"></p></footer>
 <script>
 // ENGINE-START
@@ -535,6 +557,217 @@ $('tst').textContent=`Αυτοέλεγχος: ${T.pass}/${T.total} επιτυχ�
   new MutationObserver(reveal).observe(out,{childList:true});
 })();
 
+
+/* Native .xlsx writer: no libraries, no network. Runs entirely in the browser. */
+var CRC_T=null;
+function crc32(d){
+  if(!CRC_T){CRC_T=[];for(var n=0;n<256;n++){var c=n;for(var k=0;k<8;k++){c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);}CRC_T[n]=c>>>0;}}
+  var x=0xFFFFFFFF;
+  for(var i=0;i<d.length;i++){x=CRC_T[(x^d[i])&0xFF]^(x>>>8);}
+  return (x^0xFFFFFFFF)>>>0;
+}
+function zipStore(files){
+  var enc=new TextEncoder(), parts=[], central=[], off=0;
+  files.forEach(function(f){
+    var nb=enc.encode(f.name), d=f.data, c=crc32(d);
+    var lh=new Uint8Array(30+nb.length), v=new DataView(lh.buffer);
+    v.setUint32(0,0x04034b50,true); v.setUint16(4,20,true); v.setUint16(6,0x0800,true);
+    v.setUint16(8,0,true); v.setUint16(10,0,true); v.setUint16(12,33,true);
+    v.setUint32(14,c,true); v.setUint32(18,d.length,true); v.setUint32(22,d.length,true);
+    v.setUint16(26,nb.length,true); v.setUint16(28,0,true); lh.set(nb,30);
+    parts.push(lh,d);
+    var ch=new Uint8Array(46+nb.length), w=new DataView(ch.buffer);
+    w.setUint32(0,0x02014b50,true); w.setUint16(4,20,true); w.setUint16(6,20,true); w.setUint16(8,0x0800,true);
+    w.setUint16(10,0,true); w.setUint16(12,0,true); w.setUint16(14,33,true);
+    w.setUint32(16,c,true); w.setUint32(20,d.length,true); w.setUint32(24,d.length,true);
+    w.setUint16(28,nb.length,true); w.setUint16(30,0,true); w.setUint16(32,0,true);
+    w.setUint16(34,0,true); w.setUint16(36,0,true); w.setUint32(38,0,true); w.setUint32(42,off,true);
+    ch.set(nb,46); central.push(ch);
+    off+=lh.length+d.length;
+  });
+  var cd=central.reduce(function(a,b){return a+b.length;},0);
+  var end=new Uint8Array(22), e=new DataView(end.buffer);
+  e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true);
+  e.setUint32(12,cd,true); e.setUint32(16,off,true);
+  var all=parts.concat(central,[end]), total=all.reduce(function(a,b){return a+b.length;},0);
+  var out=new Uint8Array(total), p=0;
+  all.forEach(function(a){out.set(a,p);p+=a.length;});
+  return out;
+}
+/* sheet: {name, cols:[widths], merges:['A1:F1'], rows:[{ht?, cells:[{v,s}|null]}]}
+   img:   {bytes:Uint8Array(jpeg), w, h} in pixels */
+function xlsxBuild(sheet,img){
+  var enc=new TextEncoder();
+  var STY={blank:0,title:1,sub:2,hdr:3,sec:4,txt:5,amt:6,note:7,sl:8,sv:9,ctr:10};
+  function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+  function colL(n){var s='';n++;while(n>0){s=String.fromCharCode(65+((n-1)%26))+s;n=Math.floor((n-1)/26);}return s;}
+  var XH='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  var MAIN='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  var RELNS='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  var RELT=RELNS+'/';
+  var PKG='http://schemas.openxmlformats.org/package/2006/relationships';
+
+  var cols=sheet.cols.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>';}).join('');
+  var rows=sheet.rows.map(function(row,ri){
+    var r=ri+1, ht=row.ht?' ht="'+row.ht+'" customHeight="1"':'', cx='';
+    row.cells.forEach(function(c,ci){
+      if(!c) return;
+      var ref=colL(ci)+r, s=STY[c.s||'blank'];
+      if(typeof c.v==='number') cx+='<c r="'+ref+'" s="'+s+'"><v>'+c.v+'</v></c>';
+      else if(c.v===''||c.v==null) cx+='<c r="'+ref+'" s="'+s+'"/>';
+      else cx+='<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+esc(c.v)+'</t></is></c>';
+    });
+    return '<row r="'+r+'"'+ht+'>'+cx+'</row>';
+  }).join('');
+  var merges=sheet.merges.length?'<mergeCells count="'+sheet.merges.length+'">'+sheet.merges.map(function(m){return '<mergeCell ref="'+m+'"/>';}).join('')+'</mergeCells>':'';
+  var sheetXml=XH+'<worksheet xmlns="'+MAIN+'" xmlns:r="'+RELNS+'"><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>'+cols+'</cols><sheetData>'+rows+'</sheetData>'+merges+'<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait"/><drawing r:id="rId1"/></worksheet>';
+
+  var F=function(b,sz,col,it){return '<font>'+(b?'<b/>':'')+(it?'<i/>':'')+'<sz val="'+sz+'"/><color rgb="'+col+'"/><name val="Calibri"/><family val="2"/></font>';};
+  var fonts=[F(0,10,'FF171717'),F(1,18,'FF5E2210'),F(0,10,'FF6F6B68'),F(1,10,'FF5E2210'),F(1,12,'FFFFFFFF'),F(1,15,'FF5E2210'),F(0,9,'FF6F6B68'),F(0,9,'FF6F6B68',1)];
+  var X=[
+   '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>',
+   '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>',
+   '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>',
+   '<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>',
+   '<xf numFmtId="0" fontId="4" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" vertical="center" indent="1"/></xf>',
+   '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>',
+   '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>',
+   '<xf numFmtId="0" fontId="7" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>',
+   '<xf numFmtId="0" fontId="6" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
+   '<xf numFmtId="0" fontId="5" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
+   '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+  ];
+  var stylesXml=XH+'<styleSheet xmlns="'+MAIN+'">'
+   +'<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00 &quot;€&quot;"/></numFmts>'
+   +'<fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts>'
+   +'<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+   +'<fill><patternFill patternType="solid"><fgColor rgb="FFD14C23"/><bgColor indexed="64"/></patternFill></fill>'
+   +'<fill><patternFill patternType="solid"><fgColor rgb="FFFBF1ED"/><bgColor indexed="64"/></patternFill></fill></fills>'
+   +'<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'
+   +'<border><left style="thin"><color rgb="FFECE7E4"/></left><right style="thin"><color rgb="FFECE7E4"/></right><top style="thin"><color rgb="FFECE7E4"/></top><bottom style="thin"><color rgb="FFECE7E4"/></bottom><diagonal/></border></borders>'
+   +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+   +'<cellXfs count="'+X.length+'">'+X.join('')+'</cellXfs>'
+   +'<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+
+  var wbXml=XH+'<workbook xmlns="'+MAIN+'" xmlns:r="'+RELNS+'"><sheets><sheet name="'+esc(sheet.name)+'" sheetId="1" r:id="rId1"/></sheets></workbook>';
+  var wbRels=XH+'<Relationships xmlns="'+PKG+'"><Relationship Id="rId1" Type="'+RELT+'worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+RELT+'styles" Target="styles.xml"/></Relationships>';
+  var rootRels=XH+'<Relationships xmlns="'+PKG+'"><Relationship Id="rId1" Type="'+RELT+'officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  var ct=XH+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/>'
+   +'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+   +'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+   +'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+   +'<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>';
+  var sheetRels=XH+'<Relationships xmlns="'+PKG+'"><Relationship Id="rId1" Type="'+RELT+'drawing" Target="../drawings/drawing1.xml"/></Relationships>';
+  var drawRels=XH+'<Relationships xmlns="'+PKG+'"><Relationship Id="rId1" Type="'+RELT+'image" Target="../media/image1.jpeg"/></Relationships>';
+  var cx=img.w*9525, cy=img.h*9525;
+  var drawXml=XH+'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+   +'<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'
+   +'<xdr:ext cx="'+cx+'" cy="'+cy+'"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Zeus logo" descr="Zeus Hotels &amp; Resorts"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
+   +'<xdr:blipFill><a:blip xmlns:r="'+RELNS+'" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
+   +'<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>';
+
+  return zipStore([
+    {name:'[Content_Types].xml',data:enc.encode(ct)},
+    {name:'_rels/.rels',data:enc.encode(rootRels)},
+    {name:'xl/workbook.xml',data:enc.encode(wbXml)},
+    {name:'xl/_rels/workbook.xml.rels',data:enc.encode(wbRels)},
+    {name:'xl/worksheets/sheet1.xml',data:enc.encode(sheetXml)},
+    {name:'xl/worksheets/_rels/sheet1.xml.rels',data:enc.encode(sheetRels)},
+    {name:'xl/styles.xml',data:enc.encode(stylesXml)},
+    {name:'xl/drawings/drawing1.xml',data:enc.encode(drawXml)},
+    {name:'xl/drawings/_rels/drawing1.xml.rels',data:enc.encode(drawRels)},
+    {name:'xl/media/image1.jpeg',data:img.bytes}
+  ]);
+}
+
+/* ---------- Εξαγωγές PDF και Excel (τοπικά, χωρίς δίκτυο) ---------- */
+var ANOTE='Οι αντιστοιχίσεις από αθροίσματα είναι αριθμητικές ταυτίσεις και χρειάζονται ανθρώπινο έλεγχο.';
+function stateInfo(){
+  var V=LAST.V,S=LAST.S,res=LAST.res;
+  var usedS=res.matches.reduce(function(a,m){return a+m.items.length;},0);
+  var invV=V.filter(function(x){return !x.ok;}).length, invS=S.filter(function(x){return !x.ok;}).length;
+  var cV=V.length===res.identical.length+res.matches.length+res.unV.length+invV;
+  var cS=S.length===res.identical.length+usedS+res.unS.length+invS;
+  return {ok:cV&&cS&&res.matches.every(function(m){return m.verified;})};
+}
+function sections(){
+  var res=LAST.res;
+  return [
+    {t:'1. Ίδια ποσά και στις δύο στήλες',h:['#','Γραμμή NEXI','Ποσό NEXI','Γραμμή PROTEL','Ποσό PROTEL'],amt:[2,4],
+     rows:res.identical.map(function(p,i){return [i+1,p.v.line,p.v.c,p.s.line,p.s.c];})},
+    {t:'2. Ποσά που προκύπτουν από άθροισμα',h:['#','Γραμμή NEXI','Ποσό NEXI','Γραμμές PROTEL','Ποσά PROTEL που αθροίζουν','Έλεγχος'],amt:[2],
+     rows:res.matches.map(function(m,i){return [i+1,m.target.line,m.target.c,m.items.map(function(x){return x.line;}).join(', '),m.items.map(function(x){return fmt(x.c);}).join(' + ')+' = '+fmt(m.target.c)+' €',m.verified?'ΝΑΙ':'ΟΧΙ'];})},
+    {t:'3. Ποσά NEXI χωρίς αντιστοίχιση',h:['#','Γραμμή','Ποσό'],amt:[2],rows:res.unV.map(function(x,i){return [i+1,x.line,x.c];})},
+    {t:'4. Ποσά PROTEL χωρίς αντιστοίχιση',h:['#','Γραμμή','Ποσό'],amt:[2],rows:res.unS.map(function(x,i){return [i+1,x.line,x.c];})}
+  ];
+}
+function htmlTable(s){
+  if(!s.rows.length) return '<p class="rf">Δεν υπάρχουν τέτοια ποσά.</p>';
+  var head='<thead><tr>'+s.h.map(function(h,i){return '<th'+(s.amt.indexOf(i)>-1?' class="n"':'')+'>'+h+'</th>';}).join('')+'</tr></thead>';
+  var body='<tbody>'+s.rows.map(function(r){return '<tr>'+r.map(function(v,i){var isA=s.amt.indexOf(i)>-1;return '<td'+(isA?' class="n"':'')+'>'+(isA&&typeof v==='number'?fmt(v)+' €':esc(v))+'</td>';}).join('')+'</tr>';}).join('')+'</tbody>';
+  return '<table>'+head+body+'</table>';
+}
+function reportHTML(){
+  var V=LAST.V,S=LAST.S,res=LAST.res,st=stateInfo();
+  var logo=document.getElementById('logo').src;
+  var inv=V.concat(S).filter(function(x){return !x.ok;}).map(function(x){return (x.side==='V'?'NEXI':'PROTEL')+' γραμμή '+x.line+': «'+esc(x.raw)+'»';});
+  var stats=[[V.length,'Εγγραφές NEXI'],[S.length,'Εγγραφές PROTEL'],[res.identical.length,'Ίδια ποσά'],[res.matches.length,'Από άθροισμα'],[res.unV.length+res.unS.length,'Χωρίς αντιστοίχιση']];
+  return '<div class="rh"><img src="'+logo+'" alt="Zeus Hotels &amp; Resorts"><div><h1>Έλεγχος συμφωνίας ποσών · NEXI / PROTEL</h1><p>Ημερομηνία: '+new Date().toLocaleDateString('el-GR')+' · Κατάσταση: '+(st.ok?'ΕΠΙΒΕΒΑΙΩΜΕΝΟ':'ΜΗ ΕΠΙΒΕΒΑΙΩΜΕΝΟ')+'</p></div></div>'
+    +'<div class="rs">'+stats.map(function(p){return '<div><b>'+p[0]+'</b><span>'+p[1]+'</span></div>';}).join('')+'</div>'
+    +sections().map(function(s){return '<div class="rp"><h2>'+s.t+'</h2>'+htmlTable(s)+'</div>';}).join('')
+    +(inv.length?'<p class="rf">Μη έγκυρες τιμές: '+inv.join('; ')+'</p>':'')
+    +'<p class="rf">'+ANOTE+'</p>';
+}
+function exportPdf(){
+  if(!LAST) return note('Εκτελέστε πρώτα τον έλεγχο.');
+  document.getElementById('report').innerHTML=reportHTML();
+  var prev=document.title; document.title='zeus_nexi_protel_apotelesmata';
+  addEventListener('afterprint',function(){document.title=prev;},{once:true});
+  setTimeout(function(){window.print();},80);
+}
+function pad(cells,kind){var a=cells.slice();while(a.length<6)a.push({v:'',s:kind});return a;}
+function b64ToBytes(b){var bin=atob(b),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;}
+function exportXlsx(){
+  if(!LAST) return note('Εκτελέστε πρώτα τον έλεγχο.');
+  try{
+    var V=LAST.V,S=LAST.S,res=LAST.res,st=stateInfo(),secs=sections();
+    var img=document.getElementById('logo'), H=96, W=Math.round(H*img.naturalWidth/img.naturalHeight);
+    var rows=[], merges=[];
+    function R(cells,ht){rows.push({cells:cells,ht:ht});return rows.length;}
+    for(var i=0;i<4;i++) R([],24);
+    var r=R([{v:'',s:'blank'},{v:'',s:'blank'},{v:'Έλεγχος συμφωνίας ποσών · NEXI / PROTEL',s:'title'}],30); merges.push('C'+r+':F'+r);
+    r=R([{v:'',s:'blank'},{v:'',s:'blank'},{v:'Ημερομηνία: '+new Date().toLocaleDateString('el-GR')+'   ·   Κατάσταση: '+(st.ok?'ΕΠΙΒΕΒΑΙΩΜΕΝΟ':'ΜΗ ΕΠΙΒΕΒΑΙΩΜΕΝΟ'),s:'sub'}]); merges.push('C'+r+':F'+r);
+    R([]);
+    var sl=['Εγγραφές NEXI','Εγγραφές PROTEL','Ίδια ποσά','Από άθροισμα','Χωρίς αντιστοίχιση'];
+    var sv=[V.length,S.length,res.identical.length,res.matches.length,res.unV.length+res.unS.length];
+    R([{v:'',s:'blank'}].concat(sl.map(function(t){return {v:t,s:'sl'};})));
+    R([{v:'',s:'blank'}].concat(sv.map(function(n){return {v:n,s:'sv'};})),22);
+    R([]);
+    secs.forEach(function(s){
+      var t=R([{v:s.t,s:'sec'}],22); merges.push('A'+t+':F'+t);
+      if(!s.rows.length) R([{v:'Δεν υπάρχουν τέτοια ποσά.',s:'txt'}]);
+      else{
+        R(pad(s.h.map(function(h){return {v:h,s:'hdr'};}),'hdr'));
+        s.rows.forEach(function(rw){
+          R(pad(rw.map(function(v,k){
+            if(s.amt.indexOf(k)>-1 && typeof v==='number') return {v:v/100,s:'amt'};
+            return {v:v,s:(k===0?'ctr':'txt')};
+          }),'txt'));
+        });
+      }
+      R([]);
+    });
+    var n=R([{v:ANOTE,s:'note'}]); merges.push('A'+n+':F'+n);
+    var bytes=xlsxBuild({name:'Αποτελέσματα',cols:[7,16,19,19,34,14],merges:merges,rows:rows},
+                        {bytes:b64ToBytes(img.src.split(',')[1]),w:W,h:H});
+    var url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    var a=document.createElement('a'); a.href=url; a.download='zeus_nexi_protel_apotelesmata.xlsx'; a.click();
+    setTimeout(function(){URL.revokeObjectURL(url);},2000);
+  }catch(e){ note('Η εξαγωγή Excel απέτυχε. Γίνεται εξαγωγή σε CSV.'); exportCSV(); }
+}
+
+$('pdf').onclick=exportPdf;
+$('exp').onclick=exportXlsx;
 </script>
 </body>
 </html>
