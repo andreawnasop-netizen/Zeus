@@ -135,6 +135,15 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:860px){.steps,.grid{grid-template-columns:1fr}.field{margin-left:0;width:100%}.chip{display:none}}
 @media(max-width:560px){.nav-in{padding:10px 14px}section{padding-left:14px;padding-right:14px}.btn{flex:1 1 auto;justify-content:center}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.js .rv,.js .tw td{opacity:1!important;transform:none!important}}
+.legend{display:flex;flex-wrap:wrap;gap:12px 22px;margin-top:40px;padding:14px 18px;border:1px solid var(--line);border-radius:16px;background:#fff;font-size:13px;color:var(--mut)}
+.li{display:inline-flex;align-items:center;gap:8px}
+.sw{width:12px;height:12px;border-radius:4px}
+.amt{display:inline-block;padding:3px 9px;border-radius:8px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.amt-i{background:#e7f6ec;color:#15803d}
+.amt-m{background:#e6eefc;color:#1d4ed8}
+.amt-nv{background:#fdf1e3;color:#b54708}
+.amt-np{background:#fdecec;color:#b42318}
+.sw-i{background:#15803d}.sw-m{background:#1d4ed8}.sw-nv{background:#b54708}.sw-np{background:#b42318}
 </style>
 </head>
 <body>
@@ -187,6 +196,12 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 <section id="res">
 <span class="eyebrow rv">03 · Αποτελέσματα</span>
 <h2 class="sh rv">Αποτελέσματα ελέγχου</h2>
+<div class="legend" aria-label="Υπόμνημα χρωμάτων">
+<span class="li"><i class="sw sw-i"></i>Πράσινο: ίδια ποσά και στις δύο στήλες</span>
+<span class="li"><i class="sw sw-m"></i>Μπλε: ποσό NEXI που ισούται με άθροισμα PROTEL</span>
+<span class="li"><i class="sw sw-nv"></i>Πορτοκαλί: ποσό NEXI χωρίς αντιστοίχιση</span>
+<span class="li"><i class="sw sw-np"></i>Κόκκινο: ποσό PROTEL χωρίς αντιστοίχιση</span>
+</div>
 <div id="out"></div>
 </section>
 <footer class="foot"><p id="tst"></p></footer>
@@ -379,7 +394,7 @@ function render(){
   h+=tb(['Ποσό NEXI','Γραμμές','Αναλυτική πράξη PROTEL','Έλεγχος'],res.matches.map(m=>{
     const t=m.target, it=m.items;
     const alts=m.alt.map(a=>expr(a.slice().sort((x,y)=>x.line-y.line),t)).join('<br>');
-    return `<tr><td class="n">${fmt(t.c)} €</td>
+    return `<tr><td class="n"><span class="amt amt-m">${fmt(t.c)} €</span></td>
       <td>NEXI ${t.line}<br>PROTEL ${it.map(x=>x.line).join(', ')}</td>
       <td class="op">${expr(it,t)}${m.alt.length?` <span class="tag">+${m.alt.length} εναλλακτικοί</span>`:''}
       <span class="detb">IDs: ${t.id} | ${it.map(x=>x.id).join(', ')}${alts?`<br>Εναλλακτικοί συνδυασμοί:<br>${alts}`:''}</span></td>
@@ -389,10 +404,10 @@ function render(){
 
   h+=`<div class="sec"><h3>ΣΤΗΛΗ Γ — ΙΔΙΑ ΠΟΣΑ ΣΤΙΣ ΔΥΟ ΣΤΗΛΕΣ</h3>`;
   h+=tb(['Γραμμή NEXI','Ποσό NEXI','Γραμμή PROTEL','Ποσό PROTEL'],res.identical.map(({v,s})=>
-    `<tr><td>${v.line}</td><td class="n">${fmt(v.c)}</td><td>${s.line}</td><td class="n">${fmt(s.c)}</td></tr>`).join(''));
+    `<tr><td>${v.line}</td><td class="n"><span class="amt amt-i">${fmt(v.c)}</span></td><td>${s.line}</td><td class="n"><span class="amt amt-i">${fmt(s.c)}</span></td></tr>`).join(''));
   h+=`</div>`;
 
-  const list=arr=>tb(['Γραμμή','Αρχική τιμή','Ποσό'],arr.map(x=>`<tr><td>${x.line}<span class="det"> (${x.id})</span></td><td>${esc(R(x.id).raw)}</td><td class="n">${fmt(x.c)}</td></tr>`).join(''));
+  const list=arr=>tb(['Γραμμή','Αρχική τιμή','Ποσό'],arr.map(x=>`<tr><td>${x.line}<span class="det"> (${x.id})</span></td><td>${esc(R(x.id).raw)}</td><td class="n"><span class="amt ${R(x.id).side==='V'?'amt-nv':'amt-np'}">${fmt(x.c)}</span></td></tr>`).join(''));
   h+=`<div class="sec"><h3>ΣΤΗΛΗ Δ — ΠΟΣΑ ΠΟΥ ΠΕΡΙΣΣΕΥΟΥΝ</h3>
     <div class="sub">Ποσά PROTEL που περισσεύουν (${res.unS.length})</div>${list(res.unS)}
     <div class="sub">Ποσά NEXI που περισσεύουν (${res.unV.length})</div>${list(res.unV)}</div>`;
