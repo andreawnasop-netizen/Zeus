@@ -202,7 +202,7 @@ body[data-mode=alpha] .b-nexi,body:not([data-mode=alpha]) .b-alpha{display:none}
 .dual label{display:block;font-size:12px;font-weight:700;color:var(--mut);letter-spacing:.04em}
 .dual textarea{margin-top:8px;font-size:13px}
 .hint{margin:18px 0 0;font-size:13px;color:var(--mut)}
-.sw-rv{background:#6b21a8}.sw-z{background:#9ca3af}
+.sw-rv{background:#6b21a8}.sw-z{background:#9ca3af}.amt-z{background:#eef0f3;color:#4b5563}.amt-rv{background:#f3e8ff;color:#6b21a8}
 #aout:empty{display:flex;align-items:center;justify-content:center;min-height:140px;margin-top:40px;border:1.5px dashed #dcd3cf;border-radius:22px;color:var(--mut);font-size:14px}
 #aout:empty::before{content:"Τα αποτελέσματα θα εμφανιστούν εδώ μετά τον έλεγχο."}
 #aout:not(:empty){margin-top:40px;padding:24px;background:#fff;border:1px solid var(--line);border-radius:22px;box-shadow:0 24px 48px -26px rgba(20,10,5,.3)}
@@ -1013,15 +1013,26 @@ function aSections(){
   var res=ALAST.res,st=aStatus(),by=new Map(ALAST.V.concat(ALAST.S).map(function(x){return [x.id,x];}));
   var D=function(id){return by.get(id);};
   return [
-    {t:'1. Ίδια ποσά: ίδιο ποσό, ίδιο πρόσημο και στήλη',h:['#','Γραμμή ALPHA','Πρόσημο','Ποσό','Γραμμή ERP','Στήλη ERP','Ποσό ERP'],amt:[3,6],
+    {t:'1. Ίδια ποσά: ίδιο ποσό, ίδιο πρόσημο και στήλη',h:['#','Γραμμή ALPHA','Πρόσημο','Ποσό','Γραμμή ERP','Στήλη ERP','Ποσό ERP'],amt:[3,6],bd:'amt-i',
      rows:res.identical.map(function(p,i){var a=D(p.v.id),b=D(p.s.id);return [i+1,a.line,aCol(a),a.c,b.line,aCol(b),b.c];})},
-    {t:'2. ALPHA ίσο με άθροισμα ERP της ίδιας στήλης',h:['#','Γραμμή ALPHA','Πρόσημο','Ποσό ALPHA','Γραμμές ERP','Ανάλυση ERP','Έλεγχος'],amt:[3],
+    {t:'2. ALPHA ίσο με άθροισμα ERP της ίδιας στήλης',h:['#','Γραμμή ALPHA','Πρόσημο','Ποσό ALPHA','Γραμμές ERP','Ανάλυση ERP','Έλεγχος'],amt:[3],bd:'amt-m',
      rows:res.matches.map(function(m,i){var t=D(m.target.id);return [i+1,t.line,aCol(t),t.c,m.items.map(function(x){return D(x.id).line;}).join(', '),m.items.map(function(x){return fmt(x.c);}).join(' + ')+' = '+fmt(t.c)+' €',(m.verified?'ΝΑΙ':'ΟΧΙ')+(m.alt.length?' · εναλλακτικοί: '+m.alt.length:'')];})},
-    {t:'3. Ποσά ALPHA χωρίς αντιστοίχιση',h:['#','Γραμμή','Πρόσημο','Ποσό'],amt:[3],rows:res.unV.map(function(x,i){var a=D(x.id);return [i+1,a.line,aCol(a),x.c];})},
-    {t:'4. Ποσά ERP χωρίς αντιστοίχιση',h:['#','Γραμμή','Στήλη ERP','Ποσό'],amt:[3],rows:res.unS.map(function(x,i){var a=D(x.id);return [i+1,a.line,aCol(a),x.c];})},
-    {t:'5. Μηδενικά ποσά 0,00 (δεν αντιστοιχίζονται)',h:['#','Πλευρά','Γραμμή','Πρόσημο / στήλη','Αρχική τιμή'],amt:[],rows:st.zero.map(function(x,i){return [i+1,x.side==='V'?'ALPHA':'ERP',x.line,aCol(x),x.txt];})},
-    {t:'6. Για ανθρώπινο έλεγχο',h:['#','Πλευρά','Γραμμή','Αρχική τιμή','Αιτία'],amt:[],rows:st.rev.map(function(x,i){return [i+1,x.side==='V'?'ALPHA':'ERP',x.line,x.txt,x.msg];})}
+    {t:'3. Ποσά ALPHA χωρίς αντιστοίχιση',h:['#','Γραμμή','Πρόσημο','Ποσό'],amt:[3],bd:'amt-nv',rows:res.unV.map(function(x,i){var a=D(x.id);return [i+1,a.line,aCol(a),x.c];})},
+    {t:'4. Ποσά ERP χωρίς αντιστοίχιση',h:['#','Γραμμή','Στήλη ERP','Ποσό'],amt:[3],bd:'amt-np',rows:res.unS.map(function(x,i){var a=D(x.id);return [i+1,a.line,aCol(a),x.c];})},
+    {t:'5. Μηδενικά ποσά 0,00 (δεν αντιστοιχίζονται)',h:['#','Πλευρά','Γραμμή','Πρόσημο / στήλη','Αρχική τιμή'],amt:[4],bd:'amt-z',rows:st.zero.map(function(x,i){return [i+1,x.side==='V'?'ALPHA':'ERP',x.line,aCol(x),x.txt];})},
+    {t:'6. Για ανθρώπινο έλεγχο',h:['#','Πλευρά','Γραμμή','Αρχική τιμή','Αιτία'],amt:[3],bd:'amt-rv',rows:st.rev.map(function(x,i){return [i+1,x.side==='V'?'ALPHA':'ERP',x.line,x.txt,x.msg];})}
   ];
+}
+/* Πίνακας ALPHA: τα ποσά παίρνουν το χρώμα της ενότητας (πράσινο = ίδια ποσά, όπως στο υπόμνημα) */
+function aHtmlTable(s){
+  if(!s.rows.length) return '<p class="rf">Δεν υπάρχουν τέτοια ποσά.</p>';
+  var head='<thead><tr>'+s.h.map(function(h,i){return '<th'+(s.amt.indexOf(i)>-1?' class="n"':'')+'>'+h+'</th>';}).join('')+'</tr></thead>';
+  var body='<tbody>'+s.rows.map(function(r){return '<tr>'+r.map(function(v,i){
+    var isA=s.amt.indexOf(i)>-1, num=typeof v==='number', inner=(isA&&num)?fmt(v)+' €':esc(v);
+    if(isA&&s.bd) inner='<span class="amt '+s.bd+'">'+inner+'</span>';
+    return '<td'+(isA&&num?' class="n"':'')+'>'+inner+'</td>';
+  }).join('')+'</tr>';}).join('')+'</tbody>';
+  return '<table>'+head+body+'</table>';
 }
 function aRender(){
   var st=aStatus(), res=ALAST.res, V=ALAST.V, S=ALAST.S;
@@ -1035,9 +1046,10 @@ function aRender(){
   if(!st.ver) W.push('Κάποια αντιστοίχιση δεν πέρασε την επαλήθευση.');
   if(res.exhausted) W.push(res.exhausted+' αναζητήσεις σταμάτησαν λόγω ορίου υπολογισμών. Μειώστε το μέγιστο πλήθος ποσών.');
   h+=W.map(function(w){return '<div class="warn">'+w+'</div>';}).join('');
-  h+=aSections().map(function(s){return '<div class="sec"><h3>'+s.t+'</h3><div class="tw">'+htmlTable(s)+'</div></div>';}).join('');
+  h+=aSections().map(function(s){return '<div class="sec"><h3>'+s.t+'</h3><div class="tw">'+aHtmlTable(s)+'</div></div>';}).join('');
   $('aout').innerHTML=h;
   Array.prototype.forEach.call($('aout').children,function(c,k){c.classList.add('rv');c.style.setProperty('--d',(k*.1)+'s');aio.observe(c);});
+  $('aout').querySelectorAll('.tw').forEach(function(t){t.classList.add('in');});
   if($('aout').getBoundingClientRect().top>innerHeight*.7) $('aout').scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function aRun(){
@@ -1060,7 +1072,7 @@ function aReportHTML(){
   var stats=[[V.length,'Εγγραφές ALPHA'],[S.length,'Εγγραφές ERP'],[res.identical.length,'Ίδια ποσά'],[res.matches.length,'Από άθροισμα'],[res.unV.length+res.unS.length,'Χωρίς αντιστοίχιση']];
   return '<div class="rh"><img src="'+logo+'" alt="Zeus Hotels &amp; Resorts"><div><h1>Έλεγχος συμφωνίας ποσών · ALPHA – ERP</h1><p>Ημερομηνία: '+new Date().toLocaleDateString('el-GR')+' · Κατάσταση: '+(ok?'ΕΠΙΒΕΒΑΙΩΜΕΝΟ':'ΜΗ ΕΠΙΒΕΒΑΙΩΜΕΝΟ')+'</p></div></div>'
     +'<div class="rs">'+stats.map(function(p){return '<div><b>'+p[0]+'</b><span>'+p[1]+'</span></div>';}).join('')+'</div>'
-    +aSections().map(function(s){return '<div class="rp"><h2>'+s.t+'</h2>'+htmlTable(s)+'</div>';}).join('')
+    +aSections().map(function(s){return '<div class="rp"><h2>'+s.t+'</h2>'+aHtmlTable(s)+'</div>';}).join('')
     +'<p class="rf">'+ANOTE+'</p>';
 }
 function aPdf(){
