@@ -294,7 +294,7 @@ body[data-mode=alpha] .b-nexi,body:not([data-mode=alpha]) .b-alpha{display:none}
 <button class="btn" id="aexp">ΕΞΑΓΩΓΗ EXCEL</button>
 <button class="btn" id="acsv">ΕΞΑΓΩΓΗ CSV</button>
 </div>
-<p class="hint">Το Χ αντιστοιχίζεται μόνο με τη Χρέωση (I) και το Π μόνο με την Πίστωση (J). Επικολλήστε τις στήλες I και J μαζί από το Excel.</p>
+<p class="hint">Το Χ αντιστοιχίζεται μόνο με την Πίστωση (J) και το Π μόνο με τη Χρέωση (I). Επικολλήστε τις στήλες I και J μαζί από το Excel.</p>
 <div class="prog"><i id="apb"></i></div>
 <div id="amsg" class="warn" style="display:none"></div>
 </section>
@@ -891,7 +891,8 @@ $('mhome').onclick=function(){setMode('home');};
 var ALAST=null;
 var aio=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');aio.unobserve(e.target);}});},{threshold:.12,rootMargin:'0px 0px -8% 0px'});
 /* ALPHA-PURE-START */
-function aSign(s){var f=(s||'').trim().charAt(0).toUpperCase();return (f==='Χ'||f==='X')?'D':((f==='Π'||f==='P')?'C':null);}
+/* Χ → Πίστωση (J), Π → Χρέωση (I): όπως στη φωτογραφία. Εσωτερικά: 'D' = στήλη I, 'C' = στήλη J. */
+function aSign(s){var f=(s||'').trim().charAt(0).toUpperCase();return (f==='Χ'||f==='X')?'C':((f==='Π'||f==='P')?'D':null);}
 function aRec(side,n,line,txt,dir,amt){
   var r={id:side+String(n+1).padStart(4,'0'),side:side,line:line,txt:txt,c:0,dir:dir,ok:false,msg:''};
   var v=amt?parseAmount(amt):null;
@@ -907,7 +908,7 @@ function aAlpha(text){
   var out=[];
   text.split(/\r?\n/).forEach(function(line,i){
     var raw=line.replace(/\t/g,' ').trim(), sg='', amt=raw, m;
-    if(!raw) return;
+    if(!raw||!/\d/.test(raw)) return; /* κεφαλίδα: δεν είναι εγγραφή */
     if((m=raw.match(/^(.*?)\s*([ΧXΠPχxπp])$/))){sg=m[2];amt=m[1].trim();}
     else if((m=raw.match(/^([ΧXΠPχxπp])\s+(.*)$/))){sg=m[1];amt=m[2].trim();}
     var r=aRec('V',out.length,i+1,raw,sg?aSign(sg):null,amt);
@@ -923,7 +924,7 @@ function aErp(text){
   var out=[];
   text.split(/\r?\n/).forEach(function(line,i){
     var raw=line.trim();
-    if(!raw) return;
+    if(!raw||!/\d/.test(raw)) return; /* κεφαλίδα (π.χ. Χρέωση / Πίστωση): δεν είναι εγγραφή */
     var id=out.length, t=line.split('\t'), r;
     if(t.length<2){
       r=aRec('S',id,i+1,raw,null,raw); r.ok=false;
@@ -969,30 +970,27 @@ function aSelfTests(){
         && g.S.length===g.r.identical.length+usedS+g.r.unS.length+zr('S')+rv('S');
   };
   var g;
-  g=go('1.164,96 Χ','1.164,96\t0,00');  ok('Φωτο: 1.164,96 Χ ↔ Χρέωση (I)',g.r.identical.length===1&&!g.r.unV.length&&!g.r.unS.length);
-  g=go('183,68 Π','0,00\t183,68');       ok('Φωτο: 183,68 Π ↔ Πίστωση (J)',g.r.identical.length===1&&!g.r.unV.length&&!g.r.unS.length);
-  g=go('2.382,95 Χ','2.382,95\t0,00');   ok('Φωτο: 2.382,95 Χ ↔ Χρέωση (I)',g.r.identical.length===1);
-  g=go('156,75 Π','0,00\t156,75');       ok('Φωτο: 156,75 Π ↔ Πίστωση (J)',g.r.identical.length===1);
-  g=go('137,7 Χ','0,00\t137,70');        ok('Φωτο: 137,7 Χ δεν ταιριάζει με Πίστωση 137,70',g.r.identical.length===0&&g.r.unV.length===1&&g.r.unS.length===1);
-  g=go('1.164,96 Χ','0,00\t1.164,96');   ok('Απαγόρευση: Χ με ποσό Πίστωσης',g.r.identical.length===0&&g.r.unV.length===1&&g.r.unS.length===1);
-  g=go('183,68 Π','183,68\t0,00');       ok('Απαγόρευση: Π με ποσό Χρέωσης',g.r.identical.length===0&&g.r.unV.length===1&&g.r.unS.length===1);
-  g=go('100,00 Χ','40,00\t0,00\n60,00\t0,00'); ok('Άθροισμα Χ από Χρέωση',g.r.matches.length===1&&g.r.matches[0].items.length===2&&g.r.matches[0].verified);
-  g=go('100,00 Π','\t40,00\n\t60,00');   ok('Άθροισμα Π από Πίστωση',g.r.matches.length===1&&g.r.matches[0].items.length===2);
-  g=go('100,00 Χ','40,00\t0,00\n\t60,00'); ok('Άθροισμα δεν συνδυάζει Χρέωση και Πίστωση',g.r.matches.length===0);
-  g=go('0,00 Χ','0,00\t0,00');           ok('0,00 δεν αντιστοιχίζεται, μένει ορατό',g.r.identical.length===0&&cnt(g.V,function(x){return x.ok&&x.c===0;})===1&&cnt(g.S,function(x){return x.ok&&x.c===0;})===1&&full(g));
-  g=go('1.164,96 Χ','1.164,96\t0,00');   ok('Μηδέν στην άλλη στήλη δεν είναι εγγραφή',cnt(g.S,function(x){return x.ok&&x.c===0;})===0);
-  g=go('50,00 Χ\n50,00 Χ','50,00\t0,00'); ok('Κάθε εγγραφή μία φορά',g.r.identical.length===1&&g.r.unV.length===1);
-  g=go('100,00 Χ\n100,00 Χ','40,00\t0,00\n60,00\t0,00\n40,00\t0,00\n60,00\t0,00');
+  g=go('137,7 Χ\n53,62 Π\n156,75 Π','Χρέωση\tΠίστωση\n156,75\t0,00\n53,62\t0,00\n0,00\t137,70');
+  ok('Φωτογραφία: 3/3 ταιριάζουν, με κεφαλίδα και χωρίς ψευδή μηδενικά',g.r.identical.length===3&&!g.r.unV.length&&!g.r.unS.length&&full(g));
+  g=go('137,7 Χ','0,00\t137,70');   ok('Χ ↔ Πίστωση (J)',g.r.identical.length===1&&!g.r.unV.length);
+  g=go('53,62 Π','53,62\t0,00');    ok('Π ↔ Χρέωση (I)',g.r.identical.length===1&&!g.r.unS.length);
+  g=go('137,7 Χ','137,70\t0,00');   ok('Απαγόρευση: Χ με Χρέωση',g.r.identical.length===0&&g.r.unV.length===1&&g.r.unS.length===1);
+  g=go('53,62 Π','0,00\t53,62');    ok('Απαγόρευση: Π με Πίστωση',g.r.identical.length===0&&g.r.unV.length===1&&g.r.unS.length===1);
+  g=go('100,00 Χ','\t40,00\n\t60,00'); ok('Άθροισμα Χ από Πίστωση',g.r.matches.length===1&&g.r.matches[0].items.length===2&&g.r.matches[0].verified);
+  g=go('100,00 Π','40,00\t0,00\n60,00\t0,00'); ok('Άθροισμα Π από Χρέωση',g.r.matches.length===1&&g.r.matches[0].items.length===2);
+  g=go('100,00 Χ','40,00\t0,00\n\t60,00'); ok('Άθροισμα δεν συνδυάζει Χρέωση με Πίστωση',g.r.matches.length===0);
+  g=go('0,00 Χ','0,00\t0,00');      ok('0,00 δεν αντιστοιχίζεται, μένει ορατό',g.r.identical.length===0&&cnt(g.V,function(x){return x.ok&&x.c===0;})===1&&cnt(g.S,function(x){return x.ok&&x.c===0;})===1&&full(g));
+  g=go('1.164,96 Χ','1.164,96\t0,00'); ok('Μηδέν στην άλλη στήλη δεν είναι εγγραφή',cnt(g.S,function(x){return x.ok&&x.c===0;})===0);
+  g=go('50,00 Χ\n50,00 Χ','\t50,00'); ok('Κάθε εγγραφή μία φορά',g.r.identical.length===1&&g.r.unV.length===1);
+  g=go('100,00 Π\n100,00 Π','40,00\t0,00\n60,00\t0,00\n40,00\t0,00\n60,00\t0,00');
   var ids=[]; g.r.matches.forEach(function(m){m.items.forEach(function(x){ids.push(x.id);});});
   ok('Δύο αθροίσματα χωρίς διπλοεγγραφή',g.r.matches.length===2&&new Set(ids).size===4&&!g.r.unS.length);
-  g=go('1.164,96 Χ','1.164,96');         ok('Μία τιμή γραμμής ERP → προς έλεγχο',cnt(g.S,function(x){return !x.ok;})===1);
-  g=go('100,00','');                     ok('ALPHA χωρίς πρόσημο → προς έλεγχο',cnt(g.V,function(x){return x.ok&&!x.dir;})===1);
+  g=go('1.164,96 Χ','1.164,96');   ok('Μία τιμή γραμμής ERP → προς έλεγχο',cnt(g.S,function(x){return !x.ok;})===1);
+  g=go('100,00','');               ok('ALPHA χωρίς πρόσημο → προς έλεγχο',cnt(g.V,function(x){return x.ok&&!x.dir;})===1);
   g=go('1.164,96 Χ','1.164,96\t183,68'); ok('Ποσό και στις δύο στήλες → προς έλεγχο',cnt(g.S,function(x){return !x.ok;})===1);
-  g=go('137,7 Χ\n53,62 Π\n156,75 Π\n1.164,96 Χ\n183,68 Π\n2.382,95 Χ\n0,00 Χ',
-       '0,00\t0,00\n0,00\t0,00\n1.164,96\t0,00\n0,00\t183,68\n2.382,95\t0,00\n6.735,86\t0,00');
-  ok('Πλήρης κάλυψη εγγραφών (φωτογραφίες)',full(g)&&g.r.identical.length===3);
-  var a=aAlpha('137,7 Χ\n53,62\tΠ\nΧ 10,00\n1.164,96 Χ');
-  ok('Μορφές ALPHA: ποσό+πρόσημο, tab, πρόσημο πρώτο, 137,7 = 137,70',a[0].c===13770&&a[0].dir==='D'&&a[1].c===5362&&a[1].dir==='C'&&a[2].dir==='D'&&a[3].c===116496);
+  g=go('Ποσό\tΠρόσημο\n137,7 Χ','Χρέωση\tΠίστωση\n0,00\t137,70'); ok('Κεφαλίδες δεν μετρούν ως εγγραφές',g.V.length===1&&g.S.length===1&&g.r.identical.length===1);
+  var a=aAlpha('137,7 Χ\n53,62\tΠ\nΧ 10,00\n1.164,96 Π');
+  ok('Μορφές ALPHA: 137,7 = 137,70, σωστό πρόσημο',a[0].c===13770&&a[0].dir==='C'&&a[1].c===5362&&a[1].dir==='D'&&a[2].dir==='C'&&a[3].c===116496&&a[3].dir==='D');
   return {pass:R.filter(function(x){return x[1];}).length,total:R.length,fail:R.filter(function(x){return !x[1];}).map(function(x){return x[0];})};
 }
 /* ALPHA-PURE-END */
@@ -1000,7 +998,7 @@ function aSelfTests(){
 function aNote(t){var m=$('amsg');m.textContent=t;m.style.display=t?'block':'none';}
 function aSetP(p){$('apb').style.width=(p*100).toFixed(1)+'%';}
 function aCounts(){$('acv').textContent=aAlpha($('aal').value).length;$('acs').textContent=aErp($('erp').value).length;}
-function aCol(x){return !x.dir?'—':(x.side==='V'?(x.dir==='D'?'Χ':'Π'):(x.dir==='D'?'Χρέωση (I)':'Πίστωση (J)'));}
+function aCol(x){return !x.dir?'—':(x.side==='V'?(x.dir==='C'?'Χ':'Π'):(x.dir==='D'?'Χρέωση (I)':'Πίστωση (J)'));}
 function aStatus(){
   var V=ALAST.V,S=ALAST.S,res=ALAST.res,all=V.concat(S);
   var rev=all.filter(function(x){return !x.ok||(!x.dir&&x.c>0);}), zero=all.filter(function(x){return x.ok&&x.c===0;});
@@ -1030,7 +1028,7 @@ function aRender(){
   var tot=function(a,d){return fmt(a.filter(function(x){return x.ok&&x.dir===d;}).reduce(function(t,x){return t+x.c;},0));};
   var stt=function(v,l){return '<div class="st"><b>'+v+'</b><span>'+l+'</span></div>';};
   var h='<p>Κατάσταση: '+(st.ok?'<span class="ok">ΕΠΙΒΕΒΑΙΩΜΕΝΟ</span>':'<span class="bad">ΜΗ ΕΠΙΒΕΒΑΙΩΜΕΝΟ</span>')+'</p>';
-  h+='<div class="stats">'+stt(V.length,'Εγγραφές ALPHA')+stt(S.length,'Εγγραφές ERP')+stt(res.identical.length,'Ίδια ποσά')+stt(res.matches.length,'Από άθροισμα')+stt(res.unV.length,'Χωρίς αντιστοίχιση ALPHA')+stt(res.unS.length,'Χωρίς αντιστοίχιση ERP')+stt(st.zero.length,'Μηδενικά 0,00')+stt(st.rev.length,'Για ανθρώπινο έλεγχο')+stt(tot(V,'D'),'ALPHA Χ (€)')+stt(tot(V,'C'),'ALPHA Π (€)')+stt(tot(S,'D'),'ERP Χρέωση (€)')+stt(tot(S,'C'),'ERP Πίστωση (€)')+'</div>';
+  h+='<div class="stats">'+stt(V.length,'Εγγραφές ALPHA')+stt(S.length,'Εγγραφές ERP')+stt(res.identical.length,'Ίδια ποσά')+stt(res.matches.length,'Από άθροισμα')+stt(res.unV.length,'Χωρίς αντιστοίχιση ALPHA')+stt(res.unS.length,'Χωρίς αντιστοίχιση ERP')+stt(st.zero.length,'Μηδενικά 0,00')+stt(st.rev.length,'Για ανθρώπινο έλεγχο')+stt(tot(V,'C'),'ALPHA Χ (€)')+stt(tot(V,'D'),'ALPHA Π (€)')+stt(tot(S,'D'),'ERP Χρέωση (€)')+stt(tot(S,'C'),'ERP Πίστωση (€)')+'</div>';
   var W=[];
   if(st.rev.length) W.push(st.rev.length+' εγγραφές χρειάζονται ανθρώπινο έλεγχο· δεν επιβεβαιώνονται αυτόματα.');
   if(!st.cV||!st.cS) W.push('Ο έλεγχος πληρότητας απέτυχε. Τα αποτελέσματα δεν είναι επιβεβαιωμένα.');
