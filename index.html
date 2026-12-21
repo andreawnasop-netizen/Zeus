@@ -949,7 +949,7 @@ function aErp(text){
 /* Η κατεύθυνση του ALPHA (Χ/Π) καθορίζει ΑΠΟΚΛΕΙΣΤΙΚΑ τη λίστα ERP στην οποία αναζητείται.
    Τα 0,00 δεν μπαίνουν στην αναζήτηση. */
 function aClean(x){return {id:x.id,line:x.line,c:x.c};}
-/* Όλοι οι συνδυασμοί 1..maxK εγγραφών της πηγής με άθροισμα ακριβώς t.c. Πρώτα τα ίσα ποσά. */
+/* Όλοι οι συνδυασμοί 1..maxK εγγραφών της πηγής με άθροισμα ακριβώς t.c. (Τα ίσα ποσά έχουν ήδη αντιστοιχιστεί στην aMatch.) */
 function aCands(pool,t,maxK){
   var out=[],path=[],n=pool.length,nodes=0;
   var dfs=function(i,need){
@@ -964,13 +964,25 @@ function aCands(pool,t,maxK){
   dfs(0,t.c);
   return out.sort(function(a,b){return a.length-b.length||a.join(',').localeCompare(b.join(','));});
 }
-/* Αναζήτηση όλων των συνδυασμών: μεγιστοποιεί πρώτα το συνολικό ποσό που αντιστοιχίζεται και μετά το πλήθος.
+/* Προτεραιότητα: (1) τα ίσα ποσά αντιστοιχίζονται πρώτα, ένα προς ένα, στην ίδια κατεύθυνση.
+   (2) Μόνο τα υπόλοιπα ελέγχονται για αθροίσματα: μεγιστοποιείται πρώτα το συνολικό ποσό που αντιστοιχίζεται και μετά το πλήθος.
    Κάθε εγγραφή χρησιμοποιείται μία φορά. Οι αντιστοιχίσεις γίνονται μόνο στην ίδια κατεύθυνση (Χ↔J, Π↔I). */
 function aMatch(V,S,maxK){
   var res={identical:[],matches:[],exhausted:0,unV:[],unS:[]};
   ['D','C'].forEach(function(d){
     var pool=S.filter(function(x){return x.ok&&x.dir===d;}).map(aClean).sort(function(a,b){return a.c-b.c||a.line-b.line;});
-    var cand=V.filter(function(x){return x.ok&&x.dir===d;}).map(aClean).map(function(t){return {t:t,opts:aCands(pool,t,maxK)};});
+    var vs=V.filter(function(x){return x.ok&&x.dir===d;}).map(aClean).sort(function(a,b){return a.line-b.line;});
+    /* Φάση 1: ίσα ποσά, ένα προς ένα */
+    var taken={}, rest=[];
+    vs.forEach(function(t){
+      var k=-1;
+      for(var i=0;i<pool.length;i++){ if(!taken[i]&&pool[i].c===t.c){k=i;break;} }
+      if(k>-1){ taken[k]=true; res.identical.push({v:t,s:pool[k]}); }
+      else rest.push(t);
+    });
+    var free=pool.filter(function(p,i){return !taken[i];});
+    /* Φάση 2: αθροίσματα μόνο από τις εγγραφές που έμειναν */
+    var cand=rest.map(function(t){return {t:t,opts:aCands(free,t,maxK)};});
     cand.sort(function(a,b){return a.opts.length-b.opts.length||b.t.c-a.t.c||a.t.line-b.t.line;});
     var suf=[0],q; for(q=cand.length-1;q>=0;q--) suf[q]=suf[q+1]+cand[q].t.c;
     var best={v:-1,n:-1,pick:[]}, cur=[], used={}, steps=0, over=false;
@@ -995,12 +1007,11 @@ function aMatch(V,S,maxK){
     best.pick.forEach(function(p){picked[p.k]=p.sel; p.sel.forEach(function(i){usedS[i]=true;});});
     cand.forEach(function(c,k){
       if(!picked[k]){res.unV.push(c.t);return;}
-      var sel=picked[k], items=sel.map(function(i){return pool[i];});
+      var sel=picked[k], items=sel.map(function(i){return free[i];});
       var alt=c.opts.filter(function(opt){return opt!==sel;});
-      if(items.length===1) res.identical.push({v:c.t,s:items[0]});
-      else res.matches.push({target:c.t,items:items,alt:alt,verified:true,over:false});
+      res.matches.push({target:c.t,items:items,alt:alt,verified:true,over:false});
     });
-    pool.forEach(function(p,i){if(!usedS[i]) res.unS.push(p);});
+    free.forEach(function(p,i){if(!usedS[i]) res.unS.push(p);});
   });
   V.filter(function(x){return !x.ok||!x.dir;}).forEach(function(x){res.unV.push(aClean(x));});
   S.filter(function(x){return !x.ok||!x.dir;}).forEach(function(x){res.unS.push(aClean(x));});
@@ -1026,7 +1037,8 @@ function aSelfTests(){
   g=go('100,00 Π','40,00\t0,00\n60,00\t0,00'); ok('Άθροισμα Π από Χρέωση',g.r.matches.length===1&&g.r.matches[0].items.length===2);
   g=go('100,00 Χ','40,00\t0,00\n\t60,00'); ok('Άθροισμα δεν συνδυάζει Χρέωση με Πίστωση',g.r.matches.length===0);
   g=go('30 Χ','\t20\n\t10');       ok('30 Χ = 20 + 10 Πίστωση',g.r.matches.length===1&&g.r.matches[0].items.length===2&&full(g));
-  g=go('30 Χ\n20 Χ','\t20\n\t10'); ok('Σύγκρουση: το 30 παίρνει 20+10, το 20 μένει',g.r.matches.length===1&&g.r.matches[0].target.c===3000&&g.r.unV.length===1&&g.r.unV[0].c===2000);
+  g=go('30 Χ\n20 Χ','\t20\n\t10'); ok('Προτεραιότητα ίσων: το 20 παίρνει το ίσο ποσό, το 30 μένει',g.r.identical.length===1&&g.r.identical[0].v.c===2000&&g.r.matches.length===0&&g.r.unV.length===1&&g.r.unV[0].c===3000&&g.r.unS.length===1&&g.r.unS[0].c===1000);
+  g=go('30 Χ\n20 Χ\n15 Χ','\t20\n\t10\n\t5'); ok('Πρώτα τα ίσα, μετά αθροίσματα με τα υπόλοιπα',g.r.identical.length===1&&g.r.matches.length===1&&g.r.matches[0].target.c===1500&&g.r.matches[0].items.length===2&&g.r.unV.length===1&&g.r.unV[0].c===3000&&g.r.unS.length===0);
   g=go('0,00 Χ','0,00\t0,00');     ok('Μηδενικά αγνοούνται',g.V.length===0&&g.S.length===0);
   g=go('1.164,96 Χ','1.164,96\t0,00'); ok('Μηδέν στην άλλη στήλη δεν είναι εγγραφή',g.S.length===1&&g.r.unS.length===1);
   g=go('50,00 Χ\n50,00 Χ','\t50,00'); ok('Κάθε εγγραφή μία φορά',g.r.identical.length===1&&g.r.unV.length===1&&full(g));
