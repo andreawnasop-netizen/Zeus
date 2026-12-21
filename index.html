@@ -1228,7 +1228,7 @@ function aXlsx(){
     setTimeout(function(){URL.revokeObjectURL(url);},2000);
   }catch(e){ aNote('Η εξαγωγή Excel απέτυχε. Γίνεται εξαγωγή σε CSV.'); aCsv(); }
 }
-$('amk').innerHTML=[2,3,4,5,6,7,8,9,10,11,12].map(function(k){return '<option value="'+k+'"'+(k===5?' selected':'')+'>'+k+'</option>';}).join('');
+$('amk').innerHTML=Array.from({length:39},function(_,i){return i+2;}).map(function(k){return '<option value="'+k+'"'+(k===5?' selected':'')+'>'+k+'</option>';}).join('');
 ['aal','erp'].forEach(function(id){$(id).addEventListener('input',aCounts);});
 $('ago').onclick=aRun; $('arep').onclick=aRun;
 $('aclr').onclick=function(){['aal','erp'].forEach(function(id){$(id).value='';});ALAST=null;$('aout').innerHTML='';aCounts();aSetP(0);aNote('');};
