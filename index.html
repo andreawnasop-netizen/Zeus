@@ -303,7 +303,7 @@ body[data-mode=alpha] .b-nexi,body:not([data-mode=alpha]) .b-alpha{display:none}
 <h2 class="sh kin">Αποτελέσματα ελέγχου</h2>
 <div class="legend" aria-label="Υπόμνημα χρωμάτων">
 <span class="li"><i class="sw sw-i"></i>Ίδια ποσά, ίδιο πρόσημο και στήλη</span>
-<span class="li"><i class="sw sw-m"></i>ALPHA ίσο με άθροισμα της ίδιας στήλης ERP</span>
+<span class="li"><i class="sw sw-m"></i>ALPHA ίσο με άθροισμα της ίδιας στήλης ERP</span><span class="li"><i class="sw sw-m"></i>ERP ίσο με άθροισμα της ίδιας στήλης ALPHA</span>
 <span class="li"><i class="sw sw-nv"></i>ALPHA χωρίς αντιστοίχιση</span>
 <span class="li"><i class="sw sw-np"></i>ERP χωρίς αντιστοίχιση</span>
 
@@ -949,83 +949,126 @@ function aErp(text){
 /* Η κατεύθυνση του ALPHA (Χ/Π) καθορίζει ΑΠΟΚΛΕΙΣΤΙΚΑ τη λίστα ERP στην οποία αναζητείται.
    Τα 0,00 δεν μπαίνουν στην αναζήτηση. */
 function aClean(x){return {id:x.id,line:x.line,c:x.c};}
-/* Όλοι οι συνδυασμοί 1..maxK εγγραφών της πηγής με άθροισμα ακριβώς t.c. (Τα ίσα ποσά έχουν ήδη αντιστοιχιστεί στην aMatch.) */
-function aCands(pool,t,maxK){
-  var out=[],path=[],n=pool.length,nodes=0;
-  var dfs=function(i,need){
-    if(out.length>=300||++nodes>200000) return;
-    if(need===0){out.push(path.slice());return;}
-    if(path.length>=maxK) return;
-    for(var j=i;j<n&&pool[j].c<=need;j++){
-      path.push(j); dfs(j+1,need-pool[j].c); path.pop();
-      if(out.length>=300) return;
+/* Συνδυασμοί ανά ποσό: για κάθε ποσό-στόχο βρίσκονται όλες οι αναλύσεις σε «πόσες φορές κάθε ποσό της πηγής»,
+   με πλήθος εγγραφών έως maxK και άθροισμα ακριβώς t.c. Τα ίσα ποσά της πηγής είναι ομαδοποιημένα,
+   οπότε δεν υπάρχουν χιλιάδες όμοιοι συνδυασμοί που να κρύβουν τον σωστό. */
+function aOptions(G,t,maxK){
+  var list=[], cur=[], n=G.length, steps=0, cut=false, cap=new Array(n+1);
+  cap[n]=0;
+  for(var g0=n-1;g0>=0;g0--) cap[g0]=cap[g0+1]+G[g0].c*G[g0].idx.length;
+  var rec=function(g,need,k){
+    if(need===0){ list.push(cur.slice()); return; }
+    if(g>=n||k===0||need>cap[g]||G[g].c>need) return;
+    if(++steps>300000||list.length>=3000){ cut=true; return; }
+    var c=G[g].c, mx=Math.min(G[g].idx.length,k,Math.floor(need/c));
+    for(var cnt=mx;cnt>=0;cnt--){
+      if(cnt>0) cur.push([g,cnt]);
+      rec(g+1,need-cnt*c,k-cnt);
+      if(cnt>0) cur.pop();
     }
   };
-  dfs(0,t.c);
-  return out.sort(function(a,b){return a.length-b.length||a.join(',').localeCompare(b.join(','));});
+  if(t.c>0) rec(0,t.c,maxK);
+  list.cut=cut;
+  return list;
 }
-/* Προτεραιότητα: (1) τα ίσα ποσά αντιστοιχίζονται πρώτα, ένα προς ένα, στην ίδια κατεύθυνση.
-   (2) Μόνο τα υπόλοιπα ελέγχονται για αθροίσματα: μεγιστοποιείται πρώτα το συνολικό ποσό που αντιστοιχίζεται και μετά το πλήθος.
+/* Ένα πέρασμα αθροισμάτων: κάθε εγγραφή-στόχος ζητά σύνολο εγγραφών της πηγής με άθροισμα ίσο με το ποσό της.
+   Μεγιστοποιείται πρώτα το συνολικό ποσό που αντιστοιχίζεται και μετά το πλήθος. Κάθε εγγραφή της πηγής μία φορά. */
+function aSumPhase(targets,pool,maxK){
+  var out={matches:[],unT:[],unS:[],exhausted:0};
+  var src=pool.slice().sort(function(a,b){return a.c-b.c||a.line-b.line;});
+  var G=[], gm=new Map();
+  src.forEach(function(p,i){
+    if(!gm.has(p.c)){ gm.set(p.c,G.length); G.push({c:p.c,idx:[]}); }
+    G[gm.get(p.c)].idx.push(i);
+  });
+  var cand=targets.map(function(t){
+    var o=aOptions(G,t,maxK); if(o.cut) out.exhausted++;
+    return {t:t,opts:o};
+  });
+  cand.sort(function(a,b){return a.opts.length-b.opts.length||b.t.c-a.t.c||a.t.line-b.t.line;});
+  var suf=[0],q; for(q=cand.length-1;q>=0;q--) suf[q]=suf[q+1]+cand[q].t.c;
+  var avail=G.map(function(g){return g.idx.length;});
+  var best={v:-1,n:-1,pick:[]}, cur=[], steps=0, over=false;
+  var dfs=function(k,v,n){
+    if(++steps>2000000){ if(!over){over=true;out.exhausted++;} return; }
+    if(v>best.v||(v===best.v&&n>best.n)) best={v:v,n:n,pick:cur.slice()};
+    if(k>=cand.length||v+suf[k]<best.v) return;
+    var opts=cand[k].opts;
+    for(var o=0;o<opts.length;o++){
+      var op=opts[o], fits=true;
+      for(var x=0;x<op.length;x++){ if(op[x][1]>avail[op[x][0]]){fits=false;break;} }
+      if(!fits) continue;
+      op.forEach(function(y){avail[y[0]]-=y[1];});
+      cur.push({k:k,op:op});
+      dfs(k+1,v+cand[k].t.c,n+1);
+      cur.pop();
+      op.forEach(function(y){avail[y[0]]+=y[1];});
+    }
+    dfs(k+1,v,n);
+  };
+  dfs(0,0,0);
+  var ptr=G.map(function(){return 0;}), usedS={}, itemsOf={}, pickOp={};
+  best.pick.forEach(function(p){
+    var its=[];
+    p.op.forEach(function(y){
+      for(var z=0;z<y[1];z++){ var i=G[y[0]].idx[ptr[y[0]]++]; usedS[i]=true; its.push(src[i]); }
+    });
+    itemsOf[p.k]=its; pickOp[p.k]=p.op;
+  });
+  cand.forEach(function(c,k){
+    if(!itemsOf[k]){ out.unT.push(c.t); return; }
+    out.matches.push({target:c.t,
+      items:itemsOf[k].slice().sort(function(a,b){return a.line-b.line;}),
+      alt:c.opts.filter(function(o){return o!==pickOp[k];}),
+      verified:true,over:false});
+  });
+  src.forEach(function(p,i){ if(!usedS[i]) out.unS.push(p); });
+  return out;
+}
+/* Προτεραιότητα: (1) ίσα ποσά, ένα προς ένα, στην ίδια κατεύθυνση.
+   (2) ALPHA = άθροισμα ERP, από τις εγγραφές που έμειναν.
+   (3) ERP = άθροισμα ALPHA, από όσες εγγραφές ALPHA έμειναν.
    Κάθε εγγραφή χρησιμοποιείται μία φορά. Οι αντιστοιχίσεις γίνονται μόνο στην ίδια κατεύθυνση (Χ↔J, Π↔I). */
 function aMatch(V,S,maxK){
   var res={identical:[],matches:[],exhausted:0,unV:[],unS:[]};
   ['D','C'].forEach(function(d){
     var pool=S.filter(function(x){return x.ok&&x.dir===d;}).map(aClean).sort(function(a,b){return a.c-b.c||a.line-b.line;});
     var vs=V.filter(function(x){return x.ok&&x.dir===d;}).map(aClean).sort(function(a,b){return a.line-b.line;});
-    /* Φάση 1: ίσα ποσά, ένα προς ένα */
-    var taken={}, rest=[];
+    var taken={}, leftV=[];
     vs.forEach(function(t){
       var k=-1;
       for(var i=0;i<pool.length;i++){ if(!taken[i]&&pool[i].c===t.c){k=i;break;} }
       if(k>-1){ taken[k]=true; res.identical.push({v:t,s:pool[k]}); }
-      else rest.push(t);
+      else leftV.push(t);
     });
-    var free=pool.filter(function(p,i){return !taken[i];});
-    /* Φάση 2: αθροίσματα μόνο από τις εγγραφές που έμειναν */
-    var cand=rest.map(function(t){return {t:t,opts:aCands(free,t,maxK)};});
-    cand.sort(function(a,b){return a.opts.length-b.opts.length||b.t.c-a.t.c||a.t.line-b.t.line;});
-    var suf=[0],q; for(q=cand.length-1;q>=0;q--) suf[q]=suf[q+1]+cand[q].t.c;
-    var best={v:-1,n:-1,pick:[]}, cur=[], used={}, steps=0, over=false;
-    var dfs=function(k,v,n){
-      if(++steps>2000000){ if(!over){over=true;res.exhausted++;} return; }
-      if(v>best.v||(v===best.v&&n>best.n)) best={v:v,n:n,pick:cur.slice()};
-      if(k>=cand.length||v+suf[k]<best.v) return;
-      var opts=cand[k].opts;
-      for(var o=0;o<opts.length;o++){
-        var sel=opts[o];
-        if(sel.some(function(i){return used[i];})) continue;
-        sel.forEach(function(i){used[i]=true;});
-        cur.push({k:k,sel:sel});
-        dfs(k+1,v+cand[k].t.c,n+1);
-        cur.pop();
-        sel.forEach(function(i){delete used[i];});
-      }
-      dfs(k+1,v,n);
-    };
-    dfs(0,0,0);
-    var picked={}, usedS={};
-    best.pick.forEach(function(p){picked[p.k]=p.sel; p.sel.forEach(function(i){usedS[i]=true;});});
-    cand.forEach(function(c,k){
-      if(!picked[k]){res.unV.push(c.t);return;}
-      var sel=picked[k], items=sel.map(function(i){return free[i];});
-      var alt=c.opts.filter(function(opt){return opt!==sel;});
-      res.matches.push({target:c.t,items:items,alt:alt,verified:true,over:false});
-    });
-    free.forEach(function(p,i){if(!usedS[i]) res.unS.push(p);});
+    var leftS=pool.filter(function(p,i){return !taken[i];});
+    var p2=aSumPhase(leftV,leftS,maxK);
+    p2.matches.forEach(function(m){m.side='V';res.matches.push(m);});
+    var p3=aSumPhase(p2.unS,p2.unT,maxK);
+    p3.matches.forEach(function(m){m.side='S';res.matches.push(m);});
+    res.exhausted+=p2.exhausted+p3.exhausted;
+    p3.unS.forEach(function(x){res.unV.push(x);});
+    p3.unT.forEach(function(x){res.unS.push(x);});
   });
   V.filter(function(x){return !x.ok||!x.dir;}).forEach(function(x){res.unV.push(aClean(x));});
   S.filter(function(x){return !x.ok||!x.dir;}).forEach(function(x){res.unS.push(aClean(x));});
   res.identical.sort(function(a,b){return a.v.line-b.v.line;});
-  res.matches.sort(function(a,b){return a.target.line-b.target.line;});
+  res.matches.sort(function(a,b){return (a.side<b.side?-1:a.side>b.side?1:0)||a.target.line-b.target.line;});
   return res;
+}
+/* Πόσες εγγραφές κάθε πλευράς έχουν χρησιμοποιηθεί: ίσες, ως στόχος, ως πηγή ή μη αντιστοιχισμένες. */
+function aUsage(res){
+  var u={V:res.identical.length+res.unV.length, S:res.identical.length+res.unS.length};
+  res.matches.forEach(function(m){
+    if(m.side==='V'){u.V+=1;u.S+=m.items.length;}
+    else{u.S+=1;u.V+=m.items.length;}
+  });
+  return u;
 }
 function aSelfTests(){
   var R=[],ok=function(n,c){R.push([n,!!c]);};
   var go=function(a,e){var V=aAlpha(a),S=aErp(e);return {V:V,S:S,r:aMatch(V,S,8)};};
-  var full=function(g){
-    var usedS=g.r.matches.reduce(function(a,m){return a+m.items.length;},0);
-    return g.V.length===g.r.identical.length+g.r.matches.length+g.r.unV.length && g.S.length===g.r.identical.length+usedS+g.r.unS.length;
-  };
+  var full=function(g){ var u=aUsage(g.r); return g.V.length===u.V && g.S.length===u.S; };
   var g;
   g=go('137,7 Χ\n53,62 Π\n156,75 Π','Χρέωση\tΠίστωση\n156,75\t0,00\n53,62\t0,00\n0,00\t137,70');
   ok('Φωτογραφία: 3/3 ίδια, με κεφαλίδα',g.r.identical.length===3&&!g.r.unV.length&&!g.r.unS.length&&full(g));
@@ -1053,6 +1096,10 @@ function aSelfTests(){
   ok('Ό,τι δεν βρίσκει ζεύγος μένει χωριστά',g.r.identical.length===3&&g.r.unV.length===1&&full(g));
   var a=aAlpha('137,7 Χ\n53,62\tΠ\nΧ 10,00\n1.164,96 Π');
   ok('Μορφές ALPHA: 137,7 = 137,70, σωστό πρόσημο',a[0].c===13770&&a[0].dir==='C'&&a[1].c===5362&&a[1].dir==='D'&&a[2].dir==='C'&&a[3].c===116496&&a[3].dir==='D');
+  g=go('10 Χ\n20 Χ','\t30'); ok('Αντίστροφο: ERP 30 = 10 + 20 από ALPHA',g.r.matches.length===1&&g.r.matches[0].side==='S'&&g.r.matches[0].items.length===2&&full(g));
+  g=go(Array(30).fill('1 Χ').join('\n')+'\n10 Χ\n24 Χ','\t34'); ok('Πλήρης αναζήτηση μέσα σε πολλά μικρά ποσά',g.r.matches.length===1&&g.r.matches[0].side==='S'&&g.r.matches[0].items.length===2&&full(g));
+  var V9=aAlpha('0,3 Χ\n1 Χ\n1 Χ\n3,5 Χ\n3,5 Χ\n10 Χ\n24 Χ\n24 Χ\n24 Χ'), S9=aErp('\t91,30'), r9=aMatch(V9,S9,9);
+  ok('ERP 91,30 = 9 εγγραφές ALPHA',r9.matches.length===1&&r9.matches[0].items.length===9&&full({V:V9,S:S9,r:r9}));
   return {pass:R.filter(function(x){return x[1];}).length,total:R.length,fail:R.filter(function(x){return !x[1];}).map(function(x){return x[0];})};
 }
 /* ALPHA-PURE-END */
@@ -1063,23 +1110,32 @@ function aCounts(){$('acv').textContent=aAlpha($('aal').value).length;$('acs').t
 function aCol(x){return !x.dir?(x.msg||'—'):(x.side==='V'?(x.dir==='C'?'Χ':'Π'):(x.dir==='D'?'Χρέωση (I)':'Πίστωση (J)'));}
 function aStatus(){
   var V=ALAST.V,S=ALAST.S,res=ALAST.res;
-  var usedS=res.matches.reduce(function(a,m){return a+m.items.length;},0);
-  var cV=V.length===res.identical.length+res.matches.length+res.unV.length;
-  var cS=S.length===res.identical.length+usedS+res.unS.length;
+  var u=aUsage(res);
+  var cV=V.length===u.V, cS=S.length===u.S;
   var ver=res.matches.every(function(m){return m.verified;});
   return {cV:cV,cS:cS,ver:ver,ok:cV&&cS&&ver};
 }
 function aSections(){
   var res=ALAST.res, by=new Map(ALAST.V.concat(ALAST.S).map(function(x){return [x.id,x];}));
   var D=function(id){return by.get(id);};
+  var sumRows=function(side){
+    return res.matches.filter(function(m){return m.side===side;}).map(function(m,i){
+      var t=D(m.target.id);
+      return [i+1,t.line,aCol(t),t.c,m.items.map(function(x){return D(x.id).line;}).join(', '),
+        m.items.map(function(x){return fmt(x.c);}).join(' + ')+' = '+fmt(t.c)+' €',
+        (m.verified?'ΝΑΙ':'ΟΧΙ')+(m.alt.length?' · εναλλακτικοί συνδυασμοί: '+m.alt.length:'')];
+    });
+  };
   return [
     {t:'1. Ίδια ποσά: ίδιο ποσό, ίδιο πρόσημο και στήλη',h:['#','Γραμμή ALPHA','Πρόσημο','Ποσό','Γραμμή ERP','Στήλη ERP','Ποσό ERP'],amt:[3,6],bd:'amt-i',
      rows:res.identical.map(function(p,i){var a=D(p.v.id),b=D(p.s.id);return [i+1,a.line,aCol(a),a.c,b.line,aCol(b),b.c];})},
     {t:'2. ALPHA ίσο με άθροισμα ERP της ίδιας στήλης',h:['#','Γραμμή ALPHA','Πρόσημο','Ποσό ALPHA','Γραμμές ERP','Ανάλυση ERP','Έλεγχος'],amt:[3],bd:'amt-m',
-     rows:res.matches.map(function(m,i){var t=D(m.target.id);return [i+1,t.line,aCol(t),t.c,m.items.map(function(x){return D(x.id).line;}).join(', '),m.items.map(function(x){return fmt(x.c);}).join(' + ')+' = '+fmt(t.c)+' €',(m.verified?'ΝΑΙ':'ΟΧΙ')+(m.alt.length?' · εναλλακτικοί συνδυασμοί: '+m.alt.length:'')];})},
-    {t:'3. Ποσά ALPHA χωρίς αντιστοίχιση',h:['#','Γραμμή','Πρόσημο','Ποσό'],amt:[3],bd:'amt-nv',
+     rows:sumRows('V')},
+    {t:'3. ERP ίσο με άθροισμα ALPHA της ίδιας στήλης',h:['#','Γραμμή ERP','Στήλη ERP','Ποσό ERP','Γραμμές ALPHA','Ανάλυση ALPHA','Έλεγχος'],amt:[3],bd:'amt-m',
+     rows:sumRows('S')},
+    {t:'4. Ποσά ALPHA χωρίς αντιστοίχιση',h:['#','Γραμμή','Πρόσημο','Ποσό'],amt:[3],bd:'amt-nv',
      rows:res.unV.map(function(x,i){var a=D(x.id);return [i+1,a.line,aCol(a),a.ok?x.c:a.txt];})},
-    {t:'4. Ποσά ERP χωρίς αντιστοίχιση',h:['#','Γραμμή','Στήλη ERP','Ποσό'],amt:[3],bd:'amt-np',
+    {t:'5. Ποσά ERP χωρίς αντιστοίχιση',h:['#','Γραμμή','Στήλη ERP','Ποσό'],amt:[3],bd:'amt-np',
      rows:res.unS.map(function(x,i){var a=D(x.id);return [i+1,a.line,aCol(a),a.ok?x.c:a.txt];})}
   ];
 }
@@ -1172,7 +1228,7 @@ function aXlsx(){
     setTimeout(function(){URL.revokeObjectURL(url);},2000);
   }catch(e){ aNote('Η εξαγωγή Excel απέτυχε. Γίνεται εξαγωγή σε CSV.'); aCsv(); }
 }
-$('amk').innerHTML=[2,3,4,5,6,7,8].map(function(k){return '<option value="'+k+'"'+(k===5?' selected':'')+'>'+k+'</option>';}).join('');
+$('amk').innerHTML=[2,3,4,5,6,7,8,9,10,11,12].map(function(k){return '<option value="'+k+'"'+(k===5?' selected':'')+'>'+k+'</option>';}).join('');
 ['aal','erp'].forEach(function(id){$(id).addEventListener('input',aCounts);});
 $('ago').onclick=aRun; $('arep').onclick=aRun;
 $('aclr').onclick=function(){['aal','erp'].forEach(function(id){$(id).value='';});ALAST=null;$('aout').innerHTML='';aCounts();aSetP(0);aNote('');};
