@@ -1238,7 +1238,7 @@ $('tst').textContent+=' · ALPHA – ERP: '+TA.pass+'/'+TA.total+' επιτυχ�
 </script>
 <style>body:not([data-mode=v3]) .m-v3{display:none!important}body[data-mode=v3] :is(.m-nexi,.m-alpha){display:none!important}
 .m-v3 textarea{height:170px}.vr{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;font-size:12px}.vr .sel{max-width:180px}
-.vb{padding:18px;border-radius:14px;color:#fff;font-weight:700;margin:20px 0}.vb.green{background:#15803d}.vb.orange{background:#b45309}.vb.red{background:#b91c1c}.vg td{background:#ecfdf3}.v2{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-weight:700;font-size:13px}.v2 textarea{margin-top:6px}</style>
+#v3out td,#report td{opacity:1!important;transform:none!important}#v3out{scroll-margin-top:80px}details summary{cursor:pointer;font-weight:700;padding:16px 0}.vb{font-size:20px;padding:18px;border-radius:14px;color:#fff;font-weight:700;margin:20px 0}.vb.green{background:#15803d}.vb.orange{background:#b45309}.vb.red{background:#b91c1c}.vg td{background:#ecfdf3}.v2{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-weight:700;font-size:13px}.v2 textarea{margin-top:6px}</style>
 <script>
 /*PURE*/
 const V3={};
@@ -1291,26 +1291,32 @@ $('vgo').onclick=()=>{reset();const P={},bad=[];IDS.forEach(id=>{const[k,j]=id,r
  if(!IDS.some(id=>P[id].length))return msg('Δεν υπάρχουν ποσά.');
  const mir=$('vmir').checked,hint=!mir&&V3.common(P.A0,P.B1)+V3.common(P.A1,P.B0)>V3.common(P.A0,P.B0)+V3.common(P.A1,P.B1);
  msg('Επεξεργασία…');setTimeout(()=>render(V3.compare(P.A0,P.A1,P[mir?'B1':'B0'],P[mir?'B0':'B1']),mir,hint),30)};
-const M=c=>({c}),isM=v=>v&&v.c!==undefined,sg=c=>(c>0?'+':c<0?'−':'')+f(Math.abs(c));
-function render(r,mir,hint){const both=[r.d,r.c],left=both.some(x=>x.onlyA.length||x.onlyB.length),st=r.diff?'red':left?'orange':'green',title={red:'ΥΠΑΡΧΕΙ ΔΙΑΦΟΡΑ',orange:'ΙΔΙΟ ΥΠΟΛΟΙΠΟ, ΜΕ ΑΤΑΙΡΙΑΣΤΑ ΠΟΣΑ',green:'ΠΛΗΡΗΣ ΣΥΜΦΩΝΙΑ'}[st];
- const why=[`1. Μόνο στη δική μας: Χρεώσεις ${f(r.unA.deb)} €, Πιστώσεις ${f(r.unA.cre)} €.`,`2. Μόνο στον προμηθευτή: Χρεώσεις ${f(r.unB.deb)} €, Πιστώσεις ${f(r.unB.cre)} €.`,`3. Καθαρή αξία (Χρέωση − Πίστωση): δική μας ${sg(r.unA.bal)} €, προμηθευτή ${sg(r.unB.bal)} €.`,`4. Πράξη: ${f(r.A.bal)} − (${f(r.unA.bal)}) + (${f(r.unB.bal)}) = ${f(r.adj)} €.`,r.diff?`5. Απαιτούμενη προσαρμογή στο δικό μας υπόλοιπο: ${sg(-r.diff)} €, ώστε να γίνει ${f(r.B.bal)} €.`:'5. Τα υπόλοιπα συμφωνούν, δεν χρειάζεται προσαρμογή.','6. Ελέγξτε τα παραστατικά των ποσών που περισσεύουν. Δεν γίνεται καμία αυτόματη καταχώριση.'];
- const only=k=>both.flatMap(x=>x['only'+k]).map(x=>[x.col,x.row,M(x.net),x.note]),H=['Στήλη','Γραμμή','Ποσό','Σημείωση'];
- SEC=[{t:'Υπόλοιπα'+(mir?' (προμηθευτής με αντεστραμμένες στήλες)':''),h:['Μέγεθος','Δική μας','Προμηθευτής','Διαφορά'],r:[['Σύνολο Χρέωσης','deb'],['Σύνολο Πίστωσης','cre'],['Υπόλοιπο (Χ − Π)','bal']].map(([n,k])=>[n,M(r.A[k]),M(r.B[k]),M(r.A[k]-r.B[k])])},
- {t:'ΠΩΣ ΠΡΟΚΥΠΤΕΙ Η ΔΙΑΦΟΡΑ ΚΑΙ ΤΙ ΠΡΕΠΕΙ ΝΑ ΚΑΝΩ',h:['Εξήγηση'],r:why.map(x=>[x])},
- {t:'Ίδια ποσά',g:1,h:['Στήλη','Γρ. δική μας','Γρ. προμηθευτή','Ποσό'],r:both.flatMap(x=>x.pairs).map(p=>[p.a.col,p.a.row,p.b.row,M(p.a.net)])},
- {t:'Αντιστοιχίσεις αθροίσματος',h:['Ομάδα','Καρτέλα','Στήλη','Γραμμή','Ποσό','Σημείωση'],r:both.flatMap(x=>x.groups).flatMap((g,i)=>[g.t,...g.parts].map(x=>[i+1,NAME[x.side],x.col,x.row,M(x.net),g.alt?'Πρόταση, υπάρχουν εναλλακτικές':'Πρόταση']))},
- {t:'Περισσεύουν στη δική μας',h:H,r:only('A')},{t:'Περισσεύουν στον προμηθευτή',h:H,r:only('B')}];
- msg([hint?'Τα ποσά ταιριάζουν περισσότερο χιαστί. Τσεκάρετε «Αντικριστή καρτέλα» και ξαναπατήστε ΣΥΜΦΩΝΙΑ':'',r.d.cut||r.c.cut?'Η αναζήτηση αθροισμάτων περιορίστηκε λόγω όγκου':''].filter(Boolean).join('. '));
- $('v3out').innerHTML=`<div class="vb ${st}">${title} · Διαφορά υπολοίπων ${f(r.diff)} €</div>`+html(500)}
-const html=max=>SEC.map(t=>`<h3>${t.t}</h3><div class="tw"><table class="${t.g?'vg':''}"><tr>${t.h.map(h=>`<th>${h}</th>`).join('')}</tr>${t.r.slice(0,max).map(r=>`<tr>${r.map(v=>`<td>${isM(v)?f(v.c):esc(v??'')}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="9">—</td></tr>'}</table></div>${t.r.length>max?'<p>Εμφανίζονται οι πρώτες '+max+'. Οι εξαγωγές περιέχουν όλες.</p>':''}`).join('');
+const M=c=>({c}),isM=v=>v&&v.c!==undefined;
+function render(r,mir,hint){const all=k=>[...r.d[k],...r.c[k]],oa=all('onlyA'),ob=all('onlyB'),left=oa.length||ob.length,st=r.diff?'red':left?'orange':'green',d=r.adj-r.A.bal,tip=[];
+ const title=r.diff?`❌ Δεν συμφωνούμε. Διαφορά ${f(Math.abs(r.diff))} €`:left?'⚠️ Ίδιο υπόλοιπο, αλλά κάποια ποσά δεν ταιριάζουν':'✅ Συμφωνούμε';
+ if(ob.length)tip.push(`Βρείτε τα παραστατικά για όσα υπάρχουν μόνο στον προμηθευτή (${ob.length}). Αν είναι σωστά, λείπουν από εμάς.`);
+ if(oa.length)tip.push(`Ζητήστε από τον προμηθευτή να ελέγξει όσα υπάρχουν μόνο σε εμάς (${oa.length}).`);
+ if(r.diff)tip.push(`Έτσι εξηγείται η διαφορά: ${f(r.A.bal)} ${d<0?'−':'+'} ${f(Math.abs(d))} = ${f(r.adj)} €, όσο το υπόλοιπο του προμηθευτή.`);
+ tip.push(left?'Το πρόγραμμα δεν καταχωρεί τίποτα. Αποφασίζετε εσείς.':'Όλα τα ποσά ταιριάζουν. Δεν χρειάζεται να κάνετε κάτι.');
+ const only=L=>L.map(x=>[M(x.net),x.col,x.row,x.note]),H=['Ποσό €','Στήλη','Γραμμή','Σημείωση'],list=L=>L.map(x=>`${f(x.net)} (γρ. ${x.row})`).join(' + ');
+ const same=[...all('pairs').map(p=>[M(p.a.net),M(p.b.net),p.a.col,'Ίδιο ποσό']),...all('groups').map(g=>{const a=g.t.side==='A'?[g.t]:g.parts,b=g.t.side==='B'?[g.t]:g.parts;return[list(a),list(b),a[0].col,g.alt?'Άθροισμα (υπάρχουν κι άλλοι συνδυασμοί), ελέγξτε':'Άθροισμα, ελέγξτε']})];
+ SEC=[{t:'Με μια ματιά'+(mir?' (αντικριστή καρτέλα)':''),h:['','Εμείς €','Προμηθευτής €'],r:[['Χρεώσεις','deb'],['Πιστώσεις','cre'],['Υπόλοιπο','bal']].map(([n,k])=>[n,M(r.A[k]),M(r.B[k])])},
+ {t:'Υπάρχουν μόνο στον προμηθευτή',h:H,r:only(ob),opt:1},{t:'Υπάρχουν μόνο σε εμάς',h:H,r:only(oa),opt:1},
+ {t:'Τι να κάνετε',h:['Βήμα'],r:tip.map(x=>[x]),list:1},
+ {t:'Ποσά που ταιριάζουν',h:['Δική μας €','Προμηθευτής €','Δική μας στήλη','Πώς'],r:same,g:1,fold:1}];
+ SEC.v=title;
+ msg([hint?'Φαίνεται ότι ο προμηθευτής γράφει ανάποδα. Τσεκάρετε «Αντικριστή καρτέλα» και πατήστε ξανά ΣΥΜΦΩΝΙΑ':'',r.d.cut||r.c.cut?'Η αναζήτηση αθροισμάτων περιορίστηκε λόγω όγκου':''].filter(Boolean).join('. '));
+ $('v3out').innerHTML=`<div class="vb ${st}">${title}</div>`+html(500);$('v3out').scrollIntoView({behavior:'smooth'})}
+const html=(max,print)=>SEC.filter(t=>t.r.length||!t.opt).map(t=>{const body=t.list?`<ol>${t.r.map(r=>`<li>${esc(r[0])}</li>`).join('')}</ol>`:`<div class="tw"><table class="${t.g?'vg':''}"><tr>${t.h.map(h=>`<th>${h}</th>`).join('')}</tr>${t.r.slice(0,max).map(r=>`<tr>${r.map(v=>`<td>${isM(v)?f(v.c):esc(v??'')}</td>`).join('')}</tr>`).join('')}</table></div>${t.r.length>max?'<p>Εμφανίζονται οι πρώτες '+max+'. Οι εξαγωγές περιέχουν όλες.</p>':''}`;
+ return t.fold&&!print?`<details><summary>${t.t} (${t.r.length}), πατήστε για να τα δείτε</summary>${body}</details>`:`<h3>${t.t}</h3>${body}`}).join('');
 const save=(data,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click()};
 sec.querySelectorAll('[data-x]').forEach(btn=>btn.onclick=()=>{if(!SEC)return msg('Εκτελέστε πρώτα τη συμφωνία.');const x=btn.dataset.x;
- if(x==='pdf'){$('report').innerHTML='<h1>ZEUS V3 · Συμφωνία ποσών</h1>'+html(1e9);return window.print()}
- if(x==='xlsx'){const img=$('logo'),rows=[],merges=[],R=c=>rows.push({cells:c,ht:c.length?0:24});for(let i=0;i<4;i++)R([]);R([{v:'ZEUS V3 · Συμφωνία ποσών',s:'title'}]);
+ if(x==='pdf'){$('report').innerHTML='<h1>ZEUS V3 · Συμφωνία ποσών</h1>'+`<h2>${SEC.v}</h2>`+html(1e9,1);return window.print()}
+ if(x==='xlsx'){const img=$('logo'),rows=[],merges=[],R=c=>rows.push({cells:c,ht:c.length?0:24});for(let i=0;i<4;i++)R([]);R([{v:'ZEUS V3 · Συμφωνία ποσών',s:'title'}]);R([{v:SEC.v,s:'sec'}]);
   SEC.forEach(t=>{R([]);R([{v:t.t,s:'sec'}]);R(t.h.map(v=>({v,s:'hdr'})));t.r.forEach(r=>{const n=R(r.map(v=>isM(v)?{v:v.c/100,s:'amt'}:{v:v??'',s:'txt'}));if(r.length===1)merges.push(`A${n}:F${n}`)})});
-  return save(xlsxBuild({name:'Συμφωνία',cols:[30,18,18,18,16,34],merges,rows},{bytes:b64ToBytes(img.src.split(',')[1]),w:Math.round(96*img.naturalWidth/img.naturalHeight),h:96}),'zeus_v3_symfonia.xlsx')}
+  return save(xlsxBuild({name:'Συμφωνία',cols:[30,40,18,40],merges,rows},{bytes:b64ToBytes(img.src.split(',')[1]),w:Math.round(96*img.naturalWidth/img.naturalHeight),h:96}),'zeus_v3_symfonia.xlsx')}
  const cell=v=>{let t=isM(v)?(v.c/100).toFixed(2).replace('.',','):String(v??'');if(!isM(v)&&/^[=+\-@]/.test(t))t="'"+t;return'"'+t.replace(/"/g,'""')+'"'};
- save('\ufeff'+SEC.flatMap(t=>[[t.t],t.h,...t.r,[]]).map(r=>r.map(cell).join(';')).join('\r\n'),'zeus_v3_symfonia.csv')})})();
+ save('\ufeff'+[[SEC.v],...SEC.flatMap(t=>[[t.t],t.h,...t.r,[]])].map(r=>r.map(cell).join(';')).join('\r\n'),'zeus_v3_symfonia.csv')})})();
 </script>
 </body>
 </html>
