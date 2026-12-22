@@ -1236,94 +1236,317 @@ $('apdf').onclick=aPdf; $('aexp').onclick=aXlsx; $('acsv').onclick=aCsv;
 var TA=aSelfTests();
 $('tst').textContent+=' · ALPHA – ERP: '+TA.pass+'/'+TA.total+' επιτυχημένα'+(TA.fail.length?' · ΑΠΟΤΥΧΙΑ: '+TA.fail.join(', '):'');
 </script>
-<style>body:not([data-mode=v3]) .m-v3{display:none!important}body[data-mode=v3] :is(.m-nexi,.m-alpha){display:none!important}
-.m-v3 textarea{height:170px}.vr{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;font-size:12px}.vr .sel{max-width:180px}
-#v3out td,#report td{opacity:1!important;transform:none!important}#v3out{scroll-margin-top:80px}details summary{cursor:pointer;font-weight:700;padding:16px 0}.vb{font-size:20px;padding:18px;border-radius:14px;color:#fff;font-weight:700;margin:20px 0}.vb.green{background:#15803d}.vb.orange{background:#b45309}.vb.red{background:#b91c1c}.vg td{background:#ecfdf3}.v2{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-weight:700;font-size:13px}.v2 textarea{margin-top:6px}</style>
+<style>
+body:not([data-mode=v3]) .m-v3{display:none!important}
+body[data-mode=v3] :is(.m-nexi,.m-alpha){display:none!important}
+#v3 td,#v3out td,#report td{opacity:1!important;transform:none!important}
+#v3out{scroll-margin-top:90px}
+#v3out h3{margin:28px 0 10px;font-size:16px}
+#v3out p{line-height:1.6;margin:8px 0}
+.v3b{display:block;margin:4px 0 12px;font-size:13px;color:var(--mut)}
+.v3b textarea{display:block;width:100%;height:150px;margin-top:6px;box-sizing:border-box;padding:10px;border:1px solid var(--line);border-radius:10px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);background:#fff;resize:vertical}
+.v3b input[type=file]{margin-top:6px;font-size:12px;max-width:100%}
+.v3g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:720px){.v3g2{grid-template-columns:1fr}}
+.vb{font-size:18px;line-height:1.4;padding:16px 18px;border-radius:14px;color:#fff;font-weight:700;margin:22px 0 6px}
+.vb.green{background:#23794a}.vb.orange{background:#c77712}.vb.red{background:#b3261e}
+table.v3okt td{color:#23794a;font-weight:600}
+</style>
 <script>
-/*PURE*/
-const V3={};
-V3.cents=v=>{let s=String(v??'').replace(/[€\s]/g,'').replace('−','-');const neg=/^-|-$|^\(.*\)$/.test(s);s=s.replace(/^[-+(]|[-)]$/g,'');
- if(!/^\d[\d.,]*$/.test(s))return null;const c=s.lastIndexOf(','),d=s.lastIndexOf('.');
- if(c>-1&&d>-1)s=c>d?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');else if(c>-1)s=s.replace(',','.');else if(/^[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
- const n=Math.round(Number(s)*100);return Number.isFinite(n)?(neg?-n:n):null};
-V3.fmt=c=>(c/100).toLocaleString('el-GR',{minimumFractionDigits:2,maximumFractionDigits:2});
-V3.norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-V3.num=s=>(String(s).match(/\d+(?=\D*$)/)||[''])[0].replace(/^0+/,'');
-V3.day=s=>{const m=String(s).match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);return m?Date.UTC(m[3].length<3?2000+ +m[3]:+m[3],m[2]-1,+m[1])/864e5:null};
-V3.why=(a,b)=>{const w=[];let s=0;if(V3.num(a.doc)&&V3.num(a.doc)===V3.num(b.doc)){s+=100;w.push('ίδιο παραστατικό')}
- const x=V3.day(a.date),y=V3.day(b.date);if(x!==null&&y!==null){const n=Math.abs(x-y);s+=Math.max(0,30-n);w.push(n?'διαφορά '+n+' ημ.':'ίδια ημ/νία')}
- if(V3.norm(a.desc)!==V3.norm(b.desc))w.push('άλλη περιγραφή');else s+=5;if(a.pos!==undefined)s+=10*(1-Math.abs(a.pos-b.pos));return{s,t:w.join(', ')}};
-V3.reconcile=(A,B,K=6)=>{const used=new Set(),rev=new Set(),pairs=[],by=new Map(),C=[];
- B.forEach(b=>{by.has(b.net)||by.set(b.net,[]);by.get(b.net).push(b)});
- A.forEach(a=>(by.get(a.net)||[]).forEach(b=>C.push({a,b,...V3.why(a,b)})));C.sort((x,y)=>y.s-x.s);
- for(const p of C)if(!used.has(p.a.id)&&!used.has(p.b.id)){used.add(p.a.id).add(p.b.id);pairs.push(p)}
- for(const L of[A,B]){const open=new Map();for(const x of L){x.note='';if(used.has(x.id))continue;const n=V3.num(x.doc),o=open.get(-x.net+'|'+n);
-  if(o&&o.length){const y=o.pop();rev.add(x.id).add(y.id);x.note='Αντιλογισμός γρ. '+y.row;y.note='Αντιλογισμός γρ. '+x.row}else{const k=x.net+'|'+n;open.has(k)||open.set(k,[]);open.get(k).push(x)}}}
- const cand=[],end=Date.now()+4000;let cut=false;const free=L=>L.filter(x=>!used.has(x.id)&&!rev.has(x.id));
- for(const[T,P]of[[free(A),free(B)],[free(B),free(A)]]){const p=P.slice().sort((x,y)=>y.net-x.net),pos=[],neg=[];pos[p.length]=neg[p.length]=0;
-  for(let i=p.length;i--;){pos[i]=pos[i+1]+Math.max(p[i].net,0);neg[i]=neg[i+1]+Math.min(p[i].net,0)}
-  for(const t of T){if(Date.now()>end){cut=true;break}let nodes=0,found=0;const sel=[];
-   const dfs=(i,rest)=>{if(!rest&&sel.length>1){found++;cand.push({t,parts:[...sel],ids:[t,...sel].map(x=>x.id),w:(sel.length+1)*1000-sel.length**2+sel.reduce((s,x)=>s+V3.why(t,x).s,0)/sel.length});return}
-    if(sel.length>=K)return;for(let j=i;j<p.length;j++){if(found>=40||++nodes>30000){cut=true;return}if(rest>pos[j]||rest<neg[j])break;sel.push(p[j]);dfs(j+1,rest-p[j].net);sel.pop()}};dfs(0,t.net)}}
- cand.sort((x,y)=>y.w-x.w);const suf=[];suf[cand.length]=0;for(let i=cand.length;i--;)suf[i]=suf[i+1]+cand[i].w;
- let groups=[],bw=0,n=0;const cur=[],u=new Set();
- const pack=(i,w)=>{if(w>bw){bw=w;groups=[...cur]}for(let j=i;j<cand.length;j++){if(++n>3e5){cut=true;return}if(w+suf[j]<=bw)return;const c=cand[j];if(c.ids.some(x=>u.has(x)))continue;c.ids.forEach(x=>u.add(x));cur.push(c);pack(j+1,w+c.w);cur.pop();c.ids.forEach(x=>u.delete(x))}};pack(0,0);
- groups.forEach(g=>{g.alt=cand.filter(c=>c!==g&&c.t===g.t).length;g.ids.forEach(x=>used.add(x))});
- return{pairs,groups,cut,onlyA:A.filter(x=>!used.has(x.id)),onlyB:B.filter(x=>!used.has(x.id))}};
-V3.parse=(text,col,side)=>{const rows=[],bad=[];String(text).split(/\r?\n/).forEach((l,i)=>{if(!/\d/.test(l))return;const c=V3.cents(l);if(c===null)bad.push(i+1);else if(c)rows.push({id:side+col+i,side,col,row:i+1,date:'',doc:'',desc:'',net:c})});rows.forEach((r,i)=>{r.i=i;r.pos=i/rows.length});return{rows,bad}};
-V3.explain=(x,src,other)=>{const blocks=[];for(let i=0;i<src.length;i++){let t=0;for(let j=i;j<Math.min(i+12,src.length);j++){t+=src[j].net;if(t===x.net&&j>i)blocks.push(src.slice(i,j+1))}}
- if(!blocks.length)return;for(let n=Math.min(12,other.length);n>1;n--)for(let i=0;i+n<=other.length;i++){const run=other.slice(i,i+n);if(run[n-1].i-run[0].i!==n-1)continue;const sum=run.reduce((t,y)=>t+y.net,0),r=x.net-sum,block=r>0&&blocks.find(b=>b.some(y=>y.net===r));if(block)return{x,run,sum,r,block}}};
-V3.compare=(Ad,Ac,Bd,Bc)=>{const one=(X,Y,Xo,Yo)=>{const pre=V3.reconcile(X,Y,1),hints=[],taken=new Set();
- for(const[L,src,O]of[[pre.onlyA,Xo,pre.onlyB],[pre.onlyB,Yo,pre.onlyA]])for(const x of L.slice().sort((a,b)=>b.net-a.net)){if(taken.has(x.id))continue;const h=V3.explain(x,src,O.filter(y=>!taken.has(y.id)));if(h){hints.push(h);[x,...h.run].forEach(y=>taken.add(y.id))}}
- const res=V3.reconcile(X.filter(x=>!taken.has(x.id)),Y.filter(x=>!taken.has(x.id)));res.hints=hints;
- for(const[k,F]of[['onlyA',X],['onlyB',Y]]){const L=res[k]=res[k].concat(F.filter(x=>taken.has(x.id)));L.forEach(x=>{if([F[x.i-1],F[x.i+1]].some(y=>y&&y.net===x.net&&!L.includes(y)))x.note='Ίδιο ποσό στη διπλανή γραμμή: ελέγξτε για διπλή καταχώριση'})}return res};
- const d=one(Ad,Bd,Ac,Bc),c=one(Ac,Bc,Ad,Bd),s=L=>L.reduce((t,x)=>t+x.net,0),T=(x,y)=>({deb:s(x),cre:s(y),bal:s(x)-s(y)}),A=T(Ad,Ac),B=T(Bd,Bc),unA=T(d.onlyA,c.onlyA),unB=T(d.onlyB,c.onlyB);return{d,c,A,B,unA,unB,adj:A.bal-unA.bal+unB.bal,diff:A.bal-B.bal}};
-V3.common=(x,y)=>{const m=new Map();y.forEach(r=>m.set(r.net,(m.get(r.net)||0)+1));return x.filter(r=>{const n=m.get(r.net);if(n)m.set(r.net,n-1);return n}).length};
-/*END*/
-(()=>{const f=V3.fmt,COL=['Χρέωση','Πίστωση'],NAME={A:'Δική μας',B:'Προμηθευτής'},IDS=['A0','A1','B0','B1'];let SEC=null;
-const box=(k,j)=>`<label>${COL[j]} <span id="n${k}${j}" class="count">0</span><textarea id="t${k}${j}" spellcheck="false" placeholder="Ένα ποσό ανά γραμμή"></textarea></label>`;
-const card=(k,t)=>`<article class="card"><div class="card-h"><span class="lbl"><i class="pip"></i>${t}</span></div><div class="v2">${box(k,0)}${box(k,1)}</div></article>`;
-const sec=document.createElement('section');sec.className='m-app m-v3';
-sec.innerHTML=`<h2 class="sh">Συμφωνία Χρεώσεων και Πιστώσεων</h2><div class="grid">${card('A','Α. ΔΙΚΗ ΜΑΣ ΚΑΡΤΕΛΑ')}${card('B','Β. ΚΑΡΤΕΛΑ ΠΡΟΜΗΘΕΥΤΗ')}</div><p><label><input type="checkbox" id="vmir"> Αντικριστή καρτέλα προμηθευτή (η Χρέωσή του = δική μας Πίστωση)</label></p><div class="actions"><button class="btn btn-p" id="vgo">ΣΥΜΦΩΝΙΑ</button><button class="btn" id="vclr">ΚΑΘΑΡΙΣΜΟΣ</button><button class="btn" data-x="xlsx">EXCEL</button><button class="btn" data-x="pdf">PDF</button><button class="btn" data-x="csv">CSV</button></div><div id="vmsg" class="warn" style="display:none"></div><div id="v3out"></div>`;
-document.querySelector('footer.foot').before(sec);
-const first=document.querySelector('.pick'),pk=first.cloneNode(false);pk.dataset.m='v3';pk.textContent='ΣΥΜΦΩΝΙΑ ΚΑΡΤΕΛΩΝ V3';first.parentNode.append(pk);
-pk.onclick=()=>{setMode('v3');$('mlabel').textContent='ΣΥΜΦΩΝΙΑ ΚΑΡΤΕΛΩΝ V3'};
-const msg=t=>{$('vmsg').textContent=t;$('vmsg').style.display=t?'block':'none'},reset=()=>{SEC=null;$('v3out').innerHTML='';msg('')};
-const count=id=>$('n'+id).textContent=V3.parse($('t'+id).value,'',id).rows.length;
-IDS.forEach(id=>$('t'+id).oninput=()=>{count(id);reset()});$('vmir').onchange=()=>{$('vmir').dataset.set=1;reset()};
-$('vclr').onclick=()=>{IDS.forEach(id=>{$('t'+id).value='';count(id)});$('vmir').checked=false;delete $('vmir').dataset.set;reset()};
-$('vgo').onclick=()=>{reset();const P={},bad=[];IDS.forEach(id=>{const[k,j]=id,r=V3.parse($('t'+id).value,COL[j],k);P[id]=r.rows;if(r.bad.length)bad.push(`${NAME[k]} ${COL[j]}, γραμμές ${r.bad.join(', ')}`)});
- if(bad.length)return msg('Μη έγκυρα ποσά: '+bad.join(' · '));
- if(!IDS.some(id=>P[id].length))return msg('Δεν υπάρχουν ποσά.');
- const auto=V3.common(P.A0,P.B1)+V3.common(P.A1,P.B0)>V3.common(P.A0,P.B0)+V3.common(P.A1,P.B1),box=$('vmir');if(!box.dataset.set)box.checked=auto;const mir=box.checked,hint=!mir&&auto;
- msg('Επεξεργασία…');setTimeout(()=>render(V3.compare(P.A0,P.A1,P[mir?'B1':'B0'],P[mir?'B0':'B1']),mir,hint),30)};
-const M=c=>({c}),isM=v=>v&&v.c!==undefined;
-function render(r,mir,hint){const all=k=>[...r.d[k],...r.c[k]],oa=all('onlyA'),ob=all('onlyB'),left=oa.length||ob.length,st=r.diff?'red':left?'orange':'green',d=r.adj-r.A.bal,tip=[];
- const title=r.diff?`❌ Δεν συμφωνούμε. Διαφορά ${f(Math.abs(r.diff))} €`:left?'⚠️ Ίδιο υπόλοιπο, αλλά κάποια ποσά δεν ταιριάζουν':'✅ Συμφωνούμε';
- if(ob.length)tip.push(`Βρείτε τα παραστατικά για όσα υπάρχουν μόνο στον προμηθευτή (${ob.length}). Αν είναι σωστά, λείπουν από εμάς.`);
- if(oa.length)tip.push(`Ζητήστε από τον προμηθευτή να ελέγξει όσα υπάρχουν μόνο σε εμάς (${oa.length}).`);
- if(r.diff)tip.push(`Έτσι εξηγείται η διαφορά: ${f(r.A.bal)} ${d<0?'−':'+'} ${f(Math.abs(d))} = ${f(r.adj)} €, όσο το υπόλοιπο του προμηθευτή.`);
- tip.push(left?'Το πρόγραμμα δεν καταχωρεί τίποτα. Αποφασίζετε εσείς.':'Όλα τα ποσά ταιριάζουν. Δεν χρειάζεται να κάνετε κάτι.');
- const only=L=>L.map(x=>[M(x.net),x.col,x.row,x.note]),H=['Ποσό €','Στήλη','Γραμμή','Σημείωση'],list=L=>L.map(x=>`${f(x.net)} (γρ. ${x.row})`).join(' + ');
- const same=[...all('pairs').map(p=>[M(p.a.net),M(p.b.net),p.a.col,'Ίδιο ποσό']),...all('groups').map(g=>{const a=g.t.side==='A'?[g.t]:g.parts,b=g.t.side==='B'?[g.t]:g.parts;return[list(a),list(b),a[0].col,g.alt?'Άθροισμα (υπάρχουν κι άλλοι συνδυασμοί), ελέγξτε':'Άθροισμα, ελέγξτε']})];
- SEC=[{t:'Με μια ματιά'+(mir?' (αντικριστή καρτέλα)':''),h:['','Εμείς €','Προμηθευτής €'],r:[['Χρεώσεις','deb'],['Πιστώσεις','cre'],['Υπόλοιπο','bal']].map(([n,k])=>[n,M(r.A[k]),M(r.B[k])])},
- {t:'Πιθανή εξήγηση (ελέγξτε τη)',h:['Εξήγηση'],r:[...r.d.hints,...r.c.hints].map(h=>[`${NAME[h.x.side]} ${f(h.x.net)} € = ${h.block.map(y=>f(y.net)).join(' + ')} (άλλη στήλη της ίδιας καρτέλας). Απέναντι υπάρχουν ${h.run.map(y=>f(y.net)).join(' + ')} = ${f(h.sum)} €. Λείπουν ${f(h.r)} €.`]),opt:1,list:1},
- {t:'Υπάρχουν μόνο στον προμηθευτή',h:H,r:only(ob),opt:1},{t:'Υπάρχουν μόνο σε εμάς',h:H,r:only(oa),opt:1},
- {t:'Τι να κάνετε',h:['Βήμα'],r:tip.map(x=>[x]),list:1},
- {t:'Ποσά που ταιριάζουν',h:['Δική μας €','Προμηθευτής €','Δική μας στήλη','Πώς'],r:same,g:1,fold:1}];
- SEC.v=title;
- msg([hint?'Φαίνεται ότι ο προμηθευτής γράφει ανάποδα. Τσεκάρετε «Αντικριστή καρτέλα» και πατήστε ξανά ΣΥΜΦΩΝΙΑ':'',r.d.cut||r.c.cut?'Η αναζήτηση αθροισμάτων περιορίστηκε λόγω όγκου':''].filter(Boolean).join('. '));
- $('v3out').innerHTML=`<div class="vb ${st}">${title}</div>`+html(500);$('v3out').scrollIntoView({behavior:'smooth'})}
-const html=(max,print)=>SEC.filter(t=>t.r.length||!t.opt).map(t=>{const body=t.list?`<ol>${t.r.map(r=>`<li>${esc(r[0])}</li>`).join('')}</ol>`:`<div class="tw"><table class="${t.g?'vg':''}"><tr>${t.h.map(h=>`<th>${h}</th>`).join('')}</tr>${t.r.slice(0,max).map(r=>`<tr>${r.map(v=>`<td>${isM(v)?f(v.c):esc(v??'')}</td>`).join('')}</tr>`).join('')}</table></div>${t.r.length>max?'<p>Εμφανίζονται οι πρώτες '+max+'. Οι εξαγωγές περιέχουν όλες.</p>':''}`;
- return t.fold&&!print?`<details><summary>${t.t} (${t.r.length}), πατήστε για να τα δείτε</summary>${body}</details>`:`<h3>${t.t}</h3>${body}`}).join('');
-const save=(data,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click()};
-sec.querySelectorAll('[data-x]').forEach(btn=>btn.onclick=()=>{if(!SEC)return msg('Εκτελέστε πρώτα τη συμφωνία.');const x=btn.dataset.x;
- if(x==='pdf'){$('report').innerHTML='<h1>ZEUS V3 · Συμφωνία ποσών</h1>'+`<h2>${SEC.v}</h2>`+html(1e9,1);return window.print()}
- if(x==='xlsx'){const img=$('logo'),rows=[],merges=[],R=c=>rows.push({cells:c,ht:c.length?0:24});for(let i=0;i<4;i++)R([]);R([{v:'ZEUS V3 · Συμφωνία ποσών',s:'title'}]);R([{v:SEC.v,s:'sec'}]);
-  SEC.forEach(t=>{R([]);R([{v:t.t,s:'sec'}]);R(t.h.map(v=>({v,s:'hdr'})));t.r.forEach(r=>{const n=R(r.map(v=>isM(v)?{v:v.c/100,s:'amt'}:{v:v??'',s:'txt'}));if(r.length===1)merges.push(`A${n}:F${n}`)})});
-  return save(xlsxBuild({name:'Συμφωνία',cols:[30,40,18,40],merges,rows},{bytes:b64ToBytes(img.src.split(',')[1]),w:Math.round(96*img.naturalWidth/img.naturalHeight),h:96}),'zeus_v3_symfonia.xlsx')}
- const cell=v=>{let t=isM(v)?(v.c/100).toFixed(2).replace('.',','):String(v??'');if(!isM(v)&&/^[=+\-@]/.test(t))t="'"+t;return'"'+t.replace(/"/g,'""')+'"'};
- save('\ufeff'+[[SEC.v],...SEC.flatMap(t=>[[t.t],t.h,...t.r,[]])].map(r=>r.map(cell).join(';')).join('\r\n'),'zeus_v3_symfonia.csv')})})();
+/*V3-PURE*/
+const V3 = (() => {
+  // Όλα τα ποσά σε ακέραια λεπτά. e = καθαρή επίδραση σε χρέωση (θετικό = χρέωση, αρνητικό = πίστωση).
+  const F = c => (c < 0 ? '-' : '') + String(Math.floor(Math.abs(c) / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + String(Math.abs(c) % 100).padStart(2, '0');
+  const cents = raw => {
+    let s = String(raw ?? '').replace(/[\s\u00A0€]/g, '').replace(/\u2212/g, '-'), neg = false;
+    const par = s.match(/^\((.*)\)$/); if (par) { neg = true; s = par[1]; }
+    if (s[0] === '-' || s[0] === '+') { if (s[0] === '-') neg = !neg; s = s.slice(1); }
+    if (s.endsWith('-')) { neg = !neg; s = s.slice(0, -1); }
+    if (!/^\d[\d.,]*$/.test(s)) return null;
+    const dec = Math.max(s.lastIndexOf(','), s.lastIndexOf('.'));
+    let ip = s, fp = '';
+    if (dec >= 0 && /^\d{1,2}$/.test(s.slice(dec + 1))) { ip = s.slice(0, dec); fp = s.slice(dec + 1); }
+    if (!/^\d+([.,]\d{3})*$/.test(ip)) return null;
+    const c = parseInt(ip.replace(/[.,]/g, ''), 10) * 100 + parseInt((fp + '00').slice(0, 2), 10);
+    return neg && c ? -c : c;
+  };
+  const first = line => {
+    const cells = line.split(/[\t;]/).map(p => p.trim()).filter(p => /\d/.test(p));
+    return cells.find(p => cents(p) !== null) ?? cells[0] ?? null;
+  };
+  const parse = (text, card, col) => {
+    const items = [], bad = [];
+    String(text ?? '').split(/\r?\n/).forEach((line, i) => {
+      const raw = first(line);
+      if (raw === null) return;
+      const c = cents(raw);
+      if (c === null) bad.push({row: i + 1, raw});
+      else if (c !== 0) items.push({id: card + col + ':' + (i + 1), card, col, row: i + 1, raw, c, e: col ? -c : c});
+    });
+    return {items, bad};
+  };
+  // Όλα τα υποσύνολα μεγέθους k με άθροισμα target (arr ταξινομημένο κατά e). Κλάδεμα με προθέματα.
+  const enumerate = (arr, target, k, st, out, cap) => {
+    const n = arr.length, P = [0];
+    for (const x of arr) P.push(P[P.length - 1] + x.e);
+    const sel = [];
+    const dfs = (j, r, need) => {
+      if (st.cut || out.length >= cap) return;
+      if (++st.nodes > st.budget) { st.cut = true; return; }
+      if (r === 0) { if (need === 0) out.push(sel.slice()); return; }
+      if (n - j < r || need < P[j + r] - P[j] || need > P[n] - P[n - r]) return;
+      for (let t = j; t <= n - r; t++) {
+        sel.push(arr[t]); dfs(t + 1, r - 1, need - arr[t].e); sel.pop();
+        if (st.cut || out.length >= cap) return;
+      }
+    };
+    dfs(0, k, target);
+    return out;
+  };
+  // Αντιστοίχιση: ομάδες μηδενικού αθροίσματος (τουλάχιστον ένα ποσό από κάθε καρτέλα)
+  // και βέλτιστη επιλογή ξένων ομάδων. Μετά, ελάχιστη εξήγηση της διαφοράς από ποσά μιας καρτέλας.
+  const reconcile = (items, K = 6) => {
+    const pool = items.slice().sort((a, b) => a.e - b.e || (a.id < b.id ? -1 : 1));
+    const st = {nodes: 0, budget: 400000, cut: false}, CAP = 4000, cand = [];
+    const byE = new Map();
+    pool.forEach(x => { if (x.card === 'B') { if (!byE.has(x.e)) byE.set(x.e, []); byE.get(x.e).push(x); } });
+    for (const a of pool) {
+      if (a.card !== 'A') continue;
+      for (const b of byE.get(-a.e) || []) { if (cand.length >= CAP) break; cand.push([a, b]); }
+    }
+    for (let k = 3; k <= K && !st.cut; k++) {
+      const out = [];
+      enumerate(pool, 0, k, st, out, CAP);
+      for (const g of out) if (g.some(x => x.card === 'A') && g.some(x => x.card === 'B')) cand.push(g);
+      if (cand.length >= CAP) { st.cut = true; break; }
+    }
+    cand.sort((a, b) => a.length - b.length);
+    const used = new Set(), greedy = [];
+    for (const g of cand) if (g.every(x => !used.has(x.id))) { greedy.push(g); g.forEach(x => used.add(x.id)); }
+    let best = {cov: greedy.reduce((s, g) => s + g.length, 0), groups: greedy};
+    const cur = [], u = new Set(), bb = {n: 0, cut: false};
+    const rec = (i, cov) => {
+      if (cov + pool.length - u.size < best.cov) return;
+      // Ίση κάλυψη: προτιμώνται οι απλούστερες αντιστοιχίσεις (περισσότερες, μικρότερες ομάδες).
+      if (cov > best.cov || (cov === best.cov && cur.length > best.groups.length)) best = {cov, groups: cur.slice()};
+      for (let j = i; j < cand.length; j++) {
+        if (++bb.n > 200000) { bb.cut = true; return; }
+        const g = cand[j];
+        if (g.some(x => u.has(x.id))) continue;
+        g.forEach(x => u.add(x.id)); cur.push(g);
+        rec(j + 1, cov + g.length);
+        cur.pop(); g.forEach(x => u.delete(x.id));
+        if (bb.cut) return;
+      }
+    };
+    rec(0, 0);
+    const groups = best.groups, matched = new Set(groups.flat().map(x => x.id));
+    const unmatched = pool.filter(x => !matched.has(x.id));
+    const T = pool.reduce((s, x) => s + x.e, 0);
+    let E = T === 0 ? [] : null, ecut = false;
+    if (T !== 0) {
+      for (let k = 1; k <= Math.min(K, unmatched.length) && !E; k++) {
+        for (const card of ['B', 'A']) {
+          const es = {nodes: 0, budget: 100000, cut: false};
+          const hit = enumerate(unmatched.filter(x => x.card === card), T, k, es, [], 1);
+          ecut = ecut || es.cut;
+          if (hit.length) { E = hit[0]; break; }
+        }
+      }
+    }
+    const sumE = E ? E.reduce((s, x) => s + x.e, 0) : 0;
+    const balA = pool.filter(x => x.card === 'A').reduce((s, x) => s + x.e, 0);
+    const balB = pool.filter(x => x.card === 'B').reduce((s, x) => s + x.e, 0);
+    const supC = -balB, adj = balA - sumE;
+    const status = T !== 0 && !E ? 'red' : (T === 0 && unmatched.length === 0 ? 'green' : 'orange');
+    const alts = groups.map(g => cand.filter(c => c !== g && c.length === g.length && c.some(x => g.includes(x))).length);
+    return {pool, groups, alts, unmatched, E, T, balA, balB, supC, sumE, adj, F: adj - supC, status,
+      cut: st.cut || bb.cut || ecut || cand.length >= CAP};
+  };
+  const run = (a0, a1, b0, b1, K = 6) => reconcile([
+    ...parse(a0.join('\n'), 'A', 0).items, ...parse(a1.join('\n'), 'A', 1).items,
+    ...parse(b0.join('\n'), 'B', 0).items, ...parse(b1.join('\n'), 'B', 1).items], K);
+  const noReuse = r => { const ids = [...r.groups.flat(), ...(r.E || [])].map(x => x.id); return new Set(ids).size === ids.length; };
+  const TESTS = [
+    ['Δύο ίδιες καρτέλες με αντίστροφη απεικόνιση', () => { const r = run(['100,00', '50,00'], [], [], ['100,00', '50,00']); return r.status === 'green' && r.groups.length === 2 && r.unmatched.length === 0 && r.F === 0; }],
+    ['Ίδια ποσά με αντίθετα πρόσημα (+100/−100, −250/+250, +400/−400)', () => [run(['100'], [], ['-100'], []), run(['-250'], [], ['250'], []), run([], ['400'], [], ['-400'])].every(r => r.status === 'green' && r.groups.length === 1)],
+    ['Χρεωστικό τιμολόγιο (πίστωση δική μας, χρέωση προμηθευτή)', () => run([], ['1000'], ['1000'], []).status === 'green'],
+    ['Πιστωτικό τιμολόγιο (χρέωση δική μας, πίστωση προμηθευτή)', () => run(['200'], [], [], ['200']).status === 'green'],
+    ['Ποσό που περισσεύει μόνο στη δική μας καρτέλα', () => { const r = run(['70'], [], [], []); return r.status === 'orange' && r.F === 0 && r.E.length === 1 && r.E[0].card === 'A'; }],
+    ['Ποσό που περισσεύει μόνο στην καρτέλα προμηθευτή', () => { const r = run([], [], ['70'], []); return r.status === 'orange' && r.F === 0 && r.E.length === 1 && r.E[0].card === 'B'; }],
+    ['Συνδυασμός τριών ποσών (50 + 60 + 40 = 150)', () => { const r = run(['150'], [], [], ['50', '60', '40']); return r.status === 'green' && r.groups.length === 1 && r.groups[0].length === 4; }],
+    ['Συνδυασμός από διαφορετικές στήλες (250 + 150 = 400)', () => { const r = run([], ['400'], ['250', '150'], []); return r.status === 'green' && r.groups.length === 1 && r.groups[0].length === 3; }],
+    ['Επαναλαμβανόμενα ίδια ποσά', () => { const r = run(['100', '100', '100'], [], [], ['100', '100']); return r.groups.length === 2 && r.status === 'orange' && r.F === 0 && r.unmatched.length === 1; }],
+    ['Πραγματική περίπτωση: 405,90 − (400 − 34,20) = 40,10', () => { const r = run(['405,90'], [], ['400,00', '-34,20'], ['405,90']); return r.status === 'orange' && r.F === 0 && r.T === 36580 && r.adj === 4010 && r.supC === 4010 && r.sumE === 36580 && r.groups.length === 1; }],
+    ['Πολλαπλές πιθανές αντιστοιχίσεις', () => { const r = run(['30'], [], [], ['10', '20', '10', '20']); return r.groups.length === 1 && r.groups[0].length === 3 && r.alts[0] >= 1 && r.F === 0 && noReuse(r); }],
+    ['Κανένα ποσό δεν χρησιμοποιείται δύο φορές', () => noReuse(run(['100', '100', '100'], [], [], ['100', '100'])) && noReuse(run(['30'], [], [], ['10', '20', '10', '20'])) && noReuse(run(['100', '100'], [], [], ['100', '100', '100']))],
+    ['Ίδιο ποσό στην ίδια πλευρά δεν συμφωνεί', () => { const r = run(['100'], [], ['100'], []); return r.status === 'red' && r.groups.length === 0; }],
+    ['Μηδενισμός χωρίς τεκμηρίωση δεν είναι πράσινο', () => run(['100'], ['100'], [], []).status === 'orange'],
+    ['Ακριβής αριθμητική (0,10 + 0,20 = 0,30)', () => run(['0,10', '0,20'], [], [], ['0,30']).status === 'green'],
+    ['Ανάλυση αριθμών, κενές γραμμές και μη έγκυρες τιμές', () => cents('9,59') === 959 && cents('1.234,56') === 123456 && cents('1,234.5') === 123450 && cents('-66,86') === -6686 && cents('1.234') === 123400 && cents('12a') === null && parse('\n100\n\n100', 'A', 0).items.length === 2],
+  ];
+  const tests = () => {
+    const fail = []; let pass = 0;
+    for (const [name, f] of TESTS) { let ok = false; try { ok = !!f(); } catch (e) { ok = false; } if (ok) pass++; else fail.push(name); }
+    return {pass, total: TESTS.length, fail, names: TESTS.map(t => t[0])};
+  };
+  return {F, cents, parse, reconcile, run, tests};
+})();
+/*V3-END*/
+
+(() => {
+  const $ = id => document.getElementById(id), F = V3.F;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const COL = ['Χρέωση', 'Πίστωση'], CARD = {A: 'Δική μας', B: 'Προμηθευτή'}, BOX = ['A0', 'A1', 'B0', 'B1'];
+  const TT = {A0: 'Χρεώσεις που περισσεύουν στη δική μας καρτέλα', A1: 'Πιστώσεις που περισσεύουν στη δική μας καρτέλα', B0: 'Χρεώσεις που περισσεύουν στην καρτέλα προμηθευτή', B1: 'Πιστώσεις που περισσεύουν στην καρτέλα προμηθευτή'};
+  const box = id => `<label class="v3b"><span>${COL[+id[1]]} · <span class="count" id="n${id}">0</span> ποσά</span><textarea id="t${id}" spellcheck="false" placeholder="Ένα ποσό ανά γραμμή, π.χ. 137,70"></textarea><input type="file" accept=".csv,.txt,.tsv" data-f="${id}" aria-label="Εισαγωγή από αρχείο CSV ή TXT"></label>`;
+  const card = (k, t) => `<article class="card"><div class="card-h"><span class="lbl"><i class="pip"></i>${t}</span></div><div class="v3g2">${box(k + '0')}${box(k + '1')}</div></article>`;
+  const sec = document.createElement('section');
+  sec.id = 'v3'; sec.className = 'm-app m-v3';
+  sec.innerHTML = `<span class="eyebrow">04 · Συμφωνία καρτελών</span>
+<h2 class="sh kin">Χρεώσεις και πιστώσεις των δύο καρτελών</h2>
+<div class="grid">${card('A', 'Α. ΔΙΚΗ ΜΑΣ ΚΑΡΤΕΛΑ')}${card('B', 'Β. ΚΑΡΤΕΛΑ ΠΡΟΜΗΘΕΥΤΗ')}</div>
+<div class="actions">
+<button class="btn btn-p" id="v3go">ΕΝΑΡΞΗ ΕΛΕΓΧΟΥ</button>
+<button class="btn" id="v3clr">ΚΑΘΑΡΙΣΜΟΣ</button>
+<button class="btn" id="v3rst">ΕΠΑΝΕΚΚΙΝΗΣΗ</button>
+<label class="field">Μέγιστο πλήθος ποσών ανά συνδυασμό <select id="v3k" class="sel"></select></label>
+<button class="btn" id="v3pdf">ΕΞΑΓΩΓΗ PDF</button>
+<button class="btn" id="v3xls">ΕΞΑΓΩΓΗ EXCEL</button>
+<button class="btn" id="v3csv">ΕΞΑΓΩΓΗ CSV</button>
+</div>
+<p class="hint">Επικολλήστε μια στήλη από το Excel ή φορτώστε αρχείο CSV. Από κάθε γραμμή παίρνεται το πρώτο ποσό.</p>
+<div id="v3msg" class="warn" style="display:none"></div>
+<div id="v3out"></div>`;
+  document.querySelector('footer.foot').before(sec);
+  const pick = document.querySelector('.pick'), pk = pick.cloneNode(false);
+  pk.dataset.m = 'v3'; pk.innerHTML = '<b>ΣΥΜΦΩΝΙΑ V3</b><span>Χρέωση και πίστωση με πρόσημο</span>';
+  pick.parentNode.append(pk);
+  pk.onclick = () => { setMode('v3'); $('mlabel').textContent = 'ΣΥΜΦΩΝΙΑ ΚΑΡΤΕΛΩΝ V3'; };
+  $('v3k').innerHTML = [2, 3, 4, 5, 6, 7, 8, 9, 10].map(k => `<option value="${k}"${k === 6 ? ' selected' : ''}>${k}</option>`).join('');
+
+  let LAST = null, SECS = null;
+  const msg = t => { $('v3msg').textContent = t; $('v3msg').style.display = t ? 'block' : 'none'; };
+  const val = id => $('t' + id).value;
+  const count = id => { $('n' + id).textContent = V3.parse(val(id), id[0], +id[1]).items.length; };
+  const reset = () => { LAST = null; SECS = null; $('v3out').innerHTML = ''; msg(''); };
+  BOX.forEach(id => $('t' + id).addEventListener('input', () => { count(id); reset(); }));
+  sec.querySelectorAll('input[type=file]').forEach(f => f.addEventListener('change', async () => {
+    const file = f.files[0]; if (!file) return;
+    const id = f.dataset.f;
+    $('t' + id).value = (await file.text()).replace(/^\uFEFF/, '');
+    count(id); reset(); f.value = '';
+  }));
+  const clearAll = () => { BOX.forEach(id => { $('t' + id).value = ''; count(id); }); reset(); };
+  $('v3clr').onclick = clearAll;
+  $('v3rst').onclick = () => { clearAll(); setMode('home'); };
+
+  const where = x => `${CARD[x.card]} · ${COL[x.col]} · γρ. ${x.row}`;
+  const expr = (xs, tot) => xs.map((x, i) => (i ? (x.e < 0 ? ' − ' : ' + ') : (x.e < 0 ? '−' : '')) + F(Math.abs(x.e))).join('') + ' = ' + F(tot) + ' €';
+  const ruleOf = g => {
+    if (g.length !== 2) return `Γ · Άθροισμα ${g.length} ποσών`;
+    const a = g.find(x => x.card === 'A'), b = g.find(x => x.card === 'B');
+    return a.col !== b.col ? 'Α · Αντίστροφη στήλη, ίδιο πρόσημο' : 'Β · Ίδια στήλη, αντίθετο πρόσημο';
+  };
+  const TITLE = {
+    green: '✅ Συμφωνούμε: όλα τα ποσά συμψηφίζονται',
+    orange: '⚠️ Η διαφορά εξηγείται, αλλά ορισμένα ποσά χρειάζονται έλεγχο',
+    red: '❌ Δεν συμφωνούμε: η διαφορά δεν εξηγείται'
+  };
+
+  function render() {
+    const r = LAST, W = [];
+    if (r.bad.length) W.push(`Μη έγκυρα ποσά που δεν χρησιμοποιήθηκαν: ${r.bad.map(b => `γρ. ${b.row} («${b.raw}»)`).join(', ')}`);
+    if (r.cut) W.push('Η αναζήτηση συνδυασμών περιορίστηκε λόγω όγκου. Μειώστε το μέγιστο πλήθος ποσών ή ελέγξτε τα ποσά που μένουν.');
+    const title = r.status === 'orange' && r.T === 0 ? '⚠️ Μηδενίζει η διαφορά, αλλά ορισμένα ποσά δεν έχουν αντιστοιχιστεί' : TITLE[r.status];
+    const txt = x => `${x.raw} (${where(x)})`;
+    const C = BOX.map(id => ({t: 'Γ. ' + TT[id], h: ['Γραμμή', 'Ποσό όπως γράφτηκε', 'Επίδραση', 'Εξηγεί τη διαφορά'],
+      r: r.unmatched.filter(x => x.card === id[0] && x.col === +id[1]).map(x => [String(x.row), x.raw, `${x.e > 0 ? 'Χρέωση' : 'Πίστωση'} ${F(Math.abs(x.e))} €`, r.E && r.E.includes(x) ? 'ναι' : '—'])}));
+    const G = r.groups.map((g, i) => [
+      g.filter(x => x.card === 'A').map(txt).join(' + '), g.filter(x => x.card === 'B').map(txt).join(' + '),
+      F(Math.abs(g.filter(x => x.card === 'A').reduce((s, x) => s + x.e, 0))) + ' €', ruleOf(g),
+      g.map(x => (x.c < 0 ? '−' : '+')).join(' '), r.alts[i] ? `${r.alts[i]} άλλοι` : '—']);
+    const D = r.groups.filter(g => g.length >= 3).map(g => [g.map(txt).join(' + '), expr(g, 0)]);
+    if (r.E && r.E.length >= 2) D.push([r.E.map(txt).join(' + '), expr(r.E, r.T)]);
+    const EP = [`Η δική μας καρτέλα έχει υπόλοιπο ${F(r.balA)} €. Ο προμηθευτής, στην ίδια φορά, έχει ${F(r.supC)} €. Η διαφορά είναι ${F(r.T)} €.`];
+    if (r.E === null) EP.push('Δεν βρέθηκε ποσό ή άθροισμα ποσών της ίδιας καρτέλας που να ισούται με τη διαφορά. Η διαφορά μένει ανεξήγητη.');
+    else if (r.E.length) EP.push(`Τα ποσά που περισσεύουν στην ${r.E[0].card === 'B' ? 'καρτέλα προμηθευτή' : 'δική μας καρτέλα'} είναι ${r.E.map(x => `${F(x.e)} € (γρ. ${x.row})`).join(' και ')}. Το καθαρό άθροισμά τους είναι ${F(r.sumE)} €, ίσο με τη διαφορά.`);
+    else EP.push('Η διαφορά είναι μηδέν, αλλά ορισμένα ποσά δεν έχουν αντιστοιχιστεί. Δείτε την ενότητα Γ.');
+    const FP = [];
+    if (r.E === null) FP.push('Δεν υπάρχει προσαρμογή που να εξηγεί τη διαφορά. Ελέγξτε τα ποσά της ενότητας Γ.');
+    else {
+      if (r.E.length) {
+        FP.push(`Ελέγξτε ${r.E.length > 1 ? r.E.length + ' ποσά' : 'ένα ποσό'} της ενότητας Γ και καταχωρίστε τα στην καρτέλα όπου λείπουν.`);
+        FP.push(`Προσαρμογή δικού μας υπολοίπου: ${F(r.balA)} ${r.sumE > 0 ? '−' : '+'} ${F(Math.abs(r.sumE))} = ${F(r.adj)} €`);
+      } else if (r.unmatched.length) FP.push('Ελέγξτε τα ποσά της ενότητας Γ που δεν έχουν αντιστοιχιστεί.');
+      else FP.push('Δεν χρειάζεται καμία ενέργεια.');
+      FP.push(`Τελική διαφορά: ${F(r.F)} €. Τελικό συγκρίσιμο υπόλοιπο: ${F(r.adj)} € και για τις δύο καρτέλες.`);
+    }
+    SECS = [
+      {t: 'Α. Συνολική εικόνα', h: ['Στοιχείο', 'Ποσό €'], r: [['Υπόλοιπο δικής μας καρτέλας', F(r.balA) + ' €'], ['Υπόλοιπο προμηθευτή (στην ίδια φορά)', F(r.supC) + ' €'], ['Αρχική διαφορά', F(r.T) + ' €']]},
+      {t: 'Β. Ίδια ποσά (επιτυχείς αντιστοιχίσεις)', h: ['Δική μας', 'Προμηθευτή', 'Ποσό €', 'Κανόνας', 'Πρόσημα', 'Εναλλακτικοί συνδυασμοί'], r: G, ok: 1},
+      ...C,
+      {t: 'Δ. Αντιστοιχίσεις με αθροίσματα', h: ['Ποσά που συνδυάστηκαν', 'Πράξη και αποτέλεσμα'], r: D},
+      {t: 'Ε. Πώς προκύπτει η διαφορά', text: EP},
+      {t: 'ΣΤ. Τι πρέπει να κάνουμε για να συμφωνήσουμε', text: FP}
+    ];
+    const html = SECS.map(s => {
+      if (s.text) return `<h3>${esc(s.t)}</h3>` + s.text.map(p => `<p>${esc(p)}</p>`).join('');
+      const rows = s.r.length ? s.r.map(row => `<tr>${row.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${s.h.length}">—</td></tr>`;
+      return `<h3>${esc(s.t)}</h3><div class="tw"><table class="${s.ok ? 'v3okt' : ''}"><tr>${s.h.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${rows}</table></div>`;
+    }).join('');
+    LAST.html = html;
+    $('v3out').innerHTML = `<div class="vb ${r.status}">${title}</div>${W.map(w => `<div class="warn">${esc(w)}</div>`).join('')}${html}`;
+    $('v3out').scrollIntoView({behavior: 'smooth'});
+  }
+
+  $('v3go').onclick = () => {
+    reset();
+    const items = [], bad = [];
+    BOX.forEach(id => {
+      const p = V3.parse(val(id), id[0], +id[1]);
+      items.push(...p.items);
+      bad.push(...p.bad);
+    });
+    if (!items.length) return msg('Δεν υπάρχουν ποσά για έλεγχο.');
+    LAST = V3.reconcile(items, +$('v3k').value);
+    LAST.bad = bad;
+    if (bad.length && LAST.status === 'green') LAST.status = 'orange';
+    render();
+  };
+
+  const save = (data, name, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type})); a.download = name; a.click(); };
+  const need = () => { if (!SECS) { msg('Εκτελέστε πρώτα τη συμφωνία.'); return false; } return true; };
+  $('v3pdf').onclick = () => {
+    if (!need()) return;
+    $('report').innerHTML = `<h1>ZEUS V3 · Συμφωνία ποσών</h1><h2>${esc(TITLE[LAST.status])}</h2>${LAST.html}`;
+    window.print();
+  };
+  $('v3csv').onclick = () => {
+    if (!need()) return;
+    const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const rows = [['ZEUS V3 · Συμφωνία ποσών', TITLE[LAST.status]]];
+    SECS.forEach(s => { rows.push([]); rows.push([s.t]); if (s.text) s.text.forEach(p => rows.push([p])); else { rows.push(s.h); s.r.forEach(r => rows.push(r)); } });
+    save('\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n'), 'zeus_v3_symfonia.csv', 'text/csv;charset=utf-8');
+  };
+  $('v3xls').onclick = () => {
+    if (!need()) return;
+    const img = $('logo'), rows = [], merges = [];
+    const R = c => rows.push({cells: c, ht: c.length ? 0 : 24});
+    R([]); R([{v: 'ZEUS V3 · Συμφωνία ποσών', s: 'title'}]); R([{v: TITLE[LAST.status], s: 'sec'}]);
+    SECS.forEach(s => {
+      R([]); R([{v: s.t, s: 'sec'}]);
+      if (s.text) s.text.forEach(p => { R([{v: p, s: 'txt'}]); merges.push(`A${rows.length}:F${rows.length}`); });
+      else { R(s.h.map(v => ({v, s: 'hdr'}))); s.r.forEach(r => R(r.map(v => ({v: String(v), s: 'txt'})))); }
+    });
+    const bytes = xlsxBuild({name: 'Συμφωνία', cols: [34, 40, 22, 30, 22, 30], merges, rows},
+      {bytes: b64ToBytes(img.src.split(',')[1]), w: Math.round(96 * img.naturalWidth / img.naturalHeight), h: 96});
+    save(bytes, 'zeus_v3_symfonia.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  };
+
+  const t = V3.tests(), tst = $('tst');
+  if (tst) tst.textContent += ` · ZEUS V3: ${t.pass}/${t.total}${t.fail.length ? ' · ΑΠΟΤΥΧΙΑ: ' + t.fail.join(', ') : ''}`;
+})();
 </script>
 </body>
 </html>
