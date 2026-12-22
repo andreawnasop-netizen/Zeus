@@ -1252,7 +1252,7 @@ V3.num=s=>(String(s).match(/\d+(?=\D*$)/)||[''])[0].replace(/^0+/,'');
 V3.day=s=>{const m=String(s).match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);return m?Date.UTC(m[3].length<3?2000+ +m[3]:+m[3],m[2]-1,+m[1])/864e5:null};
 V3.why=(a,b)=>{const w=[];let s=0;if(V3.num(a.doc)&&V3.num(a.doc)===V3.num(b.doc)){s+=100;w.push('ίδιο παραστατικό')}
  const x=V3.day(a.date),y=V3.day(b.date);if(x!==null&&y!==null){const n=Math.abs(x-y);s+=Math.max(0,30-n);w.push(n?'διαφορά '+n+' ημ.':'ίδια ημ/νία')}
- if(V3.norm(a.desc)!==V3.norm(b.desc))w.push('άλλη περιγραφή');else s+=5;return{s,t:w.join(', ')}};
+ if(V3.norm(a.desc)!==V3.norm(b.desc))w.push('άλλη περιγραφή');else s+=5;if(a.pos!==undefined)s+=10*(1-Math.abs(a.pos-b.pos));return{s,t:w.join(', ')}};
 V3.reconcile=(A,B,K=6)=>{const used=new Set(),rev=new Set(),pairs=[],by=new Map(),C=[];
  B.forEach(b=>{by.has(b.net)||by.set(b.net,[]);by.get(b.net).push(b)});
  A.forEach(a=>(by.get(a.net)||[]).forEach(b=>C.push({a,b,...V3.why(a,b)})));C.sort((x,y)=>y.s-x.s);
@@ -1270,8 +1270,14 @@ V3.reconcile=(A,B,K=6)=>{const used=new Set(),rev=new Set(),pairs=[],by=new Map(
  const pack=(i,w)=>{if(w>bw){bw=w;groups=[...cur]}for(let j=i;j<cand.length;j++){if(++n>3e5){cut=true;return}if(w+suf[j]<=bw)return;const c=cand[j];if(c.ids.some(x=>u.has(x)))continue;c.ids.forEach(x=>u.add(x));cur.push(c);pack(j+1,w+c.w);cur.pop();c.ids.forEach(x=>u.delete(x))}};pack(0,0);
  groups.forEach(g=>{g.alt=cand.filter(c=>c!==g&&c.t===g.t).length;g.ids.forEach(x=>used.add(x))});
  return{pairs,groups,cut,onlyA:A.filter(x=>!used.has(x.id)),onlyB:B.filter(x=>!used.has(x.id))}};
-V3.parse=(text,col,side)=>{const rows=[],bad=[];String(text).split(/\r?\n/).forEach((l,i)=>{if(!/\d/.test(l))return;const c=V3.cents(l);if(c===null)bad.push(i+1);else if(c)rows.push({id:side+col+i,side,col,row:i+1,date:'',doc:'',desc:'',net:c})});return{rows,bad}};
-V3.compare=(Ad,Ac,Bd,Bc)=>{const d=V3.reconcile(Ad,Bd),c=V3.reconcile(Ac,Bc),s=L=>L.reduce((t,x)=>t+x.net,0),T=(x,y)=>({deb:s(x),cre:s(y),bal:s(x)-s(y)}),A=T(Ad,Ac),B=T(Bd,Bc),unA=T(d.onlyA,c.onlyA),unB=T(d.onlyB,c.onlyB);return{d,c,A,B,unA,unB,adj:A.bal-unA.bal+unB.bal,diff:A.bal-B.bal}};
+V3.parse=(text,col,side)=>{const rows=[],bad=[];String(text).split(/\r?\n/).forEach((l,i)=>{if(!/\d/.test(l))return;const c=V3.cents(l);if(c===null)bad.push(i+1);else if(c)rows.push({id:side+col+i,side,col,row:i+1,date:'',doc:'',desc:'',net:c})});rows.forEach((r,i)=>{r.i=i;r.pos=i/rows.length});return{rows,bad}};
+V3.explain=(x,src,other)=>{const blocks=[];for(let i=0;i<src.length;i++){let t=0;for(let j=i;j<Math.min(i+12,src.length);j++){t+=src[j].net;if(t===x.net&&j>i)blocks.push(src.slice(i,j+1))}}
+ if(!blocks.length)return;for(let n=Math.min(12,other.length);n>1;n--)for(let i=0;i+n<=other.length;i++){const run=other.slice(i,i+n);if(run[n-1].i-run[0].i!==n-1)continue;const sum=run.reduce((t,y)=>t+y.net,0),r=x.net-sum,block=r>0&&blocks.find(b=>b.some(y=>y.net===r));if(block)return{x,run,sum,r,block}}};
+V3.compare=(Ad,Ac,Bd,Bc)=>{const one=(X,Y,Xo,Yo)=>{const pre=V3.reconcile(X,Y,1),hints=[],taken=new Set();
+ for(const[L,src,O]of[[pre.onlyA,Xo,pre.onlyB],[pre.onlyB,Yo,pre.onlyA]])for(const x of L.slice().sort((a,b)=>b.net-a.net)){if(taken.has(x.id))continue;const h=V3.explain(x,src,O.filter(y=>!taken.has(y.id)));if(h){hints.push(h);[x,...h.run].forEach(y=>taken.add(y.id))}}
+ const res=V3.reconcile(X.filter(x=>!taken.has(x.id)),Y.filter(x=>!taken.has(x.id)));res.hints=hints;
+ for(const[k,F]of[['onlyA',X],['onlyB',Y]]){const L=res[k]=res[k].concat(F.filter(x=>taken.has(x.id)));L.forEach(x=>{if([F[x.i-1],F[x.i+1]].some(y=>y&&y.net===x.net&&!L.includes(y)))x.note='Ίδιο ποσό στη διπλανή γραμμή: ελέγξτε για διπλή καταχώριση'})}return res};
+ const d=one(Ad,Bd,Ac,Bc),c=one(Ac,Bc,Ad,Bd),s=L=>L.reduce((t,x)=>t+x.net,0),T=(x,y)=>({deb:s(x),cre:s(y),bal:s(x)-s(y)}),A=T(Ad,Ac),B=T(Bd,Bc),unA=T(d.onlyA,c.onlyA),unB=T(d.onlyB,c.onlyB);return{d,c,A,B,unA,unB,adj:A.bal-unA.bal+unB.bal,diff:A.bal-B.bal}};
 V3.common=(x,y)=>{const m=new Map();y.forEach(r=>m.set(r.net,(m.get(r.net)||0)+1));return x.filter(r=>{const n=m.get(r.net);if(n)m.set(r.net,n-1);return n}).length};
 /*END*/
 (()=>{const f=V3.fmt,COL=['Χρέωση','Πίστωση'],NAME={A:'Δική μας',B:'Προμηθευτής'},IDS=['A0','A1','B0','B1'];let SEC=null;
@@ -1284,12 +1290,12 @@ const first=document.querySelector('.pick'),pk=first.cloneNode(false);pk.dataset
 pk.onclick=()=>{setMode('v3');$('mlabel').textContent='ΣΥΜΦΩΝΙΑ ΚΑΡΤΕΛΩΝ V3'};
 const msg=t=>{$('vmsg').textContent=t;$('vmsg').style.display=t?'block':'none'},reset=()=>{SEC=null;$('v3out').innerHTML='';msg('')};
 const count=id=>$('n'+id).textContent=V3.parse($('t'+id).value,'',id).rows.length;
-IDS.forEach(id=>$('t'+id).oninput=()=>{count(id);reset()});$('vmir').onchange=reset;
-$('vclr').onclick=()=>{IDS.forEach(id=>{$('t'+id).value='';count(id)});$('vmir').checked=false;reset()};
+IDS.forEach(id=>$('t'+id).oninput=()=>{count(id);reset()});$('vmir').onchange=()=>{$('vmir').dataset.set=1;reset()};
+$('vclr').onclick=()=>{IDS.forEach(id=>{$('t'+id).value='';count(id)});$('vmir').checked=false;delete $('vmir').dataset.set;reset()};
 $('vgo').onclick=()=>{reset();const P={},bad=[];IDS.forEach(id=>{const[k,j]=id,r=V3.parse($('t'+id).value,COL[j],k);P[id]=r.rows;if(r.bad.length)bad.push(`${NAME[k]} ${COL[j]}, γραμμές ${r.bad.join(', ')}`)});
  if(bad.length)return msg('Μη έγκυρα ποσά: '+bad.join(' · '));
  if(!IDS.some(id=>P[id].length))return msg('Δεν υπάρχουν ποσά.');
- const mir=$('vmir').checked,hint=!mir&&V3.common(P.A0,P.B1)+V3.common(P.A1,P.B0)>V3.common(P.A0,P.B0)+V3.common(P.A1,P.B1);
+ const auto=V3.common(P.A0,P.B1)+V3.common(P.A1,P.B0)>V3.common(P.A0,P.B0)+V3.common(P.A1,P.B1),box=$('vmir');if(!box.dataset.set)box.checked=auto;const mir=box.checked,hint=!mir&&auto;
  msg('Επεξεργασία…');setTimeout(()=>render(V3.compare(P.A0,P.A1,P[mir?'B1':'B0'],P[mir?'B0':'B1']),mir,hint),30)};
 const M=c=>({c}),isM=v=>v&&v.c!==undefined;
 function render(r,mir,hint){const all=k=>[...r.d[k],...r.c[k]],oa=all('onlyA'),ob=all('onlyB'),left=oa.length||ob.length,st=r.diff?'red':left?'orange':'green',d=r.adj-r.A.bal,tip=[];
@@ -1301,6 +1307,7 @@ function render(r,mir,hint){const all=k=>[...r.d[k],...r.c[k]],oa=all('onlyA'),o
  const only=L=>L.map(x=>[M(x.net),x.col,x.row,x.note]),H=['Ποσό €','Στήλη','Γραμμή','Σημείωση'],list=L=>L.map(x=>`${f(x.net)} (γρ. ${x.row})`).join(' + ');
  const same=[...all('pairs').map(p=>[M(p.a.net),M(p.b.net),p.a.col,'Ίδιο ποσό']),...all('groups').map(g=>{const a=g.t.side==='A'?[g.t]:g.parts,b=g.t.side==='B'?[g.t]:g.parts;return[list(a),list(b),a[0].col,g.alt?'Άθροισμα (υπάρχουν κι άλλοι συνδυασμοί), ελέγξτε':'Άθροισμα, ελέγξτε']})];
  SEC=[{t:'Με μια ματιά'+(mir?' (αντικριστή καρτέλα)':''),h:['','Εμείς €','Προμηθευτής €'],r:[['Χρεώσεις','deb'],['Πιστώσεις','cre'],['Υπόλοιπο','bal']].map(([n,k])=>[n,M(r.A[k]),M(r.B[k])])},
+ {t:'Πιθανή εξήγηση (ελέγξτε τη)',h:['Εξήγηση'],r:[...r.d.hints,...r.c.hints].map(h=>[`${NAME[h.x.side]} ${f(h.x.net)} € = ${h.block.map(y=>f(y.net)).join(' + ')} (άλλη στήλη της ίδιας καρτέλας). Απέναντι υπάρχουν ${h.run.map(y=>f(y.net)).join(' + ')} = ${f(h.sum)} €. Λείπουν ${f(h.r)} €.`]),opt:1,list:1},
  {t:'Υπάρχουν μόνο στον προμηθευτή',h:H,r:only(ob),opt:1},{t:'Υπάρχουν μόνο σε εμάς',h:H,r:only(oa),opt:1},
  {t:'Τι να κάνετε',h:['Βήμα'],r:tip.map(x=>[x]),list:1},
  {t:'Ποσά που ταιριάζουν',h:['Δική μας €','Προμηθευτής €','Δική μας στήλη','Πώς'],r:same,g:1,fold:1}];
