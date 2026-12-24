@@ -213,7 +213,7 @@ body[data-mode=alpha] .b-nexi,body:not([data-mode=alpha]) .b-alpha{display:none}
 <body data-mode="home">
 <nav class="nav" id="nav"><div class="nav-in">
 <div class="brand"><img id="navlogo" alt="Zeus Hotels & Resorts"><span class="b-nexi">NEXI <i>·</i> PROTEL</span><span class="b-alpha">ALPHA <i>·</i> ERP</span></div>
-<div class="chip"><span class="dot"></span>AI · Τα ποσά αποστέλλονται στο Gemini κατά την εκτέλεση</div>
+<div class="chip"><span class="dot"></span>AI · Τα ποσά αποστέλλονται στο Groq κατά την εκτέλεση</div>
 <button class="btn" id="ai-open" type="button">ΡΥΘΜΙΣΕΙΣ AI</button></div><div class="ptop"><i id="ptop"></i></div></nav>
 
 <header class="hero" id="top">
@@ -228,7 +228,7 @@ body[data-mode=alpha] .b-nexi,body:not([data-mode=alpha]) .b-alpha{display:none}
 <button class="pick" data-m="nexi" aria-pressed="false"><b>NEXI – PROTEL</b><span>Η υπάρχουσα λειτουργία συμφωνίας</span></button>
 <button class="pick" data-m="alpha" aria-pressed="false"><b>ALPHA – ERP</b><span>Χρέωση και Πίστωση με πρόσημο</span></button>
 </div>
-<p class="note">Οι αντιστοιχίσεις προτείνονται από AI. Τα ποσά αποστέλλονται στο Google Gemini μόνο όταν ξεκινά ο έλεγχος.</p>
+<p class="note">Οι αντιστοιχίσεις προτείνονται από AI. Τα ποσά αποστέλλονται στο Groq μόνο όταν ξεκινά ο έλεγχος.</p>
 </div>
 <a class="cue" href="#steps" aria-label="Κύλιση προς τα κάτω"></a>
 </header>
@@ -1507,7 +1507,7 @@ const V3 = (() => {
     if (!items.length) return msg('Δεν υπάρχουν ποσά για έλεγχο.');
     $('v3go').disabled = true;
     try {
-      msg('Το Gemini εξετάζει τις δύο καρτέλες, τις αντίθετες χρεώσεις/πιστώσεις και τη συνολική διαφορά…');
+      msg('Το Groq AI εξετάζει τις δύο καρτέλες, τις αντίθετες χρεώσεις/πιστώσεις και τη συνολική διαφορά…');
       LAST = await window.ZEUS_AI.supplier(items, +$('v3k').value);
       LAST.bad = bad;
       if (bad.length && LAST.status === 'green') LAST.status = 'orange';
@@ -1564,8 +1564,8 @@ const V3 = (() => {
 <div id="ai-modal" role="dialog" aria-modal="true" aria-labelledby="ai-title">
  <div id="ai-panel">
   <h2 id="ai-title">Σύνδεση τεχνητής νοημοσύνης</h2>
-  <p>Πάροχος: <b>Google Gemini 3.8 Flash</b>. Κάθε χρήστης εισάγει το δικό του API key.</p>
-  <label for="ai-key"><b>Gemini API Key</b></label>
+  <p>Πάροχος: <b>Groq · GPT-OSS 120B</b>. Κάθε χρήστης εισάγει το δικό του API key.</p>
+  <label for="ai-key"><b>Groq API Key</b></label>
   <input id="ai-key" type="password" autocomplete="off" placeholder="Επικολλήστε το API key σας ή αφήστε κενό αν έχει αποθηκευτεί">
   <div class="ai-actions">
    <button class="btn btn-p" id="ai-save" type="button">ΑΠΟΘΗΚΕΥΣΗ ΣΕ ΑΥΤΗ ΤΗ ΣΥΣΚΕΥΗ</button>
@@ -1573,14 +1573,14 @@ const V3 = (() => {
    <button class="btn" id="ai-clear" type="button">ΔΙΑΓΡΑΦΗ KEY</button>
    <button class="btn" id="ai-close" type="button">ΚΛΕΙΣΙΜΟ</button>
   </div>
-  <label class="ai-consent"><input id="ai-consent" type="checkbox"><span>Κατανοώ ότι κατά την εκτέλεση τα ποσά και οι γραμμές που εισάγω θα σταλούν στο Google Gemini για ανάλυση. Δεν θα εισάγω ονόματα πελατών, IBAN ή άλλα προσωπικά στοιχεία.</span></label>
-  <p class="ai-warning"><b>Ασφάλεια:</b> Το key αποθηκεύεται στο localStorage αυτού του browser και είναι προσβάσιμο από κώδικα της ιστοσελίδας. Αυτό είναι λύση πρωτοτύπου, όχι ασφαλής αρχιτεκτονική παραγωγής. Για δημόσια χρήση απαιτείται backend proxy. Στο δωρεάν πρόγραμμα η Google μπορεί να χρησιμοποιεί prompts/απαντήσεις για βελτίωση προϊόντων.</p>
+  <label class="ai-consent"><input id="ai-consent" type="checkbox"><span>Κατανοώ ότι κατά την εκτέλεση τα ποσά και οι γραμμές που εισάγω θα σταλούν στο Groq για ανάλυση. Δεν θα εισάγω ονόματα πελατών, IBAN ή άλλα προσωπικά στοιχεία.</span></label>
+  <p class="ai-warning"><b>Ασφάλεια:</b> Το key αποθηκεύεται στο localStorage αυτού του browser και είναι προσβάσιμο από κώδικα της ιστοσελίδας. Αυτό είναι λύση πρωτοτύπου, όχι ασφαλής αρχιτεκτονική παραγωγής. Για δημόσια χρήση απαιτείται backend proxy. Ελέγξτε τους τρέχοντες όρους χρήσης και τις ρυθμίσεις διατήρησης δεδομένων του Groq πριν στείλετε πραγματικά οικονομικά στοιχεία.</p>
   <div id="ai-status" aria-live="polite"></div>
  </div>
 </div>
 <script>
 (function(){
- const $=id=>document.getElementById(id), KEY='zeus_gemini_api_key_v1';
+ const $=id=>document.getElementById(id), KEY='zeus_groq_api_key_v1';
  const modal=$('ai-modal'), status=$('ai-status');
  const saved=()=>{try{return localStorage.getItem(KEY)||''}catch(e){return ''}};
  const getKey=()=>($('ai-key').value.trim()||saved());
@@ -1590,27 +1590,27 @@ const V3 = (() => {
  modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('open')});
  $('ai-save').addEventListener('click',()=>{const k=$('ai-key').value.trim();if(!k)return say('Επικολλήστε πρώτα το API key.','err');try{localStorage.setItem(KEY,k);$('ai-key').value='';$('ai-key').placeholder='Το API key αποθηκεύτηκε σε αυτή τη συσκευή';say('Το API key αποθηκεύτηκε σε αυτή τη συσκευή.','ok')}catch(e){say('Δεν ήταν δυνατή η αποθήκευση στο browser.','err')}});
  $('ai-clear').addEventListener('click',()=>{try{localStorage.removeItem(KEY)}catch(e){}$('ai-key').value='';$('ai-key').placeholder='Επικολλήστε το API key σας';say('Το αποθηκευμένο key διαγράφηκε από αυτή τη συσκευή.','ok')});
- $('ai-test').addEventListener('click',async()=>{const k=getKey();if(!k)return say('Προσθέστε API key πρώτα.','err');say('Έλεγχος σύνδεσης…');try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{parts:[{text:'Απάντησε μόνο με τη λέξη OK.'}]}],generationConfig:{temperature:0,maxOutputTokens:8}})});const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));say('Η σύνδεση με το Gemini λειτουργεί.','ok')}catch(e){say('Αποτυχία σύνδεσης: '+e.message,'err')}});
+ $('ai-test').addEventListener('click',async()=>{const k=getKey();if(!k)return say('Προσθέστε Groq API key πρώτα.','err');say('Έλεγχος σύνδεσης…');try{const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},body:JSON.stringify({model:'openai/gpt-oss-120b',messages:[{role:'user',content:'Απάντησε μόνο με τη λέξη OK.'}],temperature:0,max_completion_tokens:8})});const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));say('Η σύνδεση με το Groq λειτουργεί.','ok')}catch(e){say('Αποτυχία σύνδεσης: '+e.message,'err')}});
  window.ZEUS_AI_KEY={get:getKey,consent:()=>$('ai-consent').checked,has:saved};
 })();
 </script>
 
 
 <script>
-/* ZEUS AI RECONCILIATION — Gemini proposes mappings; the browser independently validates every amount and row use. */
+/* ZEUS AI RECONCILIATION — Groq proposes mappings; the browser independently validates every amount and row use. */
 window.ZEUS_AI = (function(){
- const MODEL='gemini-3.8-flash';
+ const MODEL='openai/gpt-oss-120b';
  const key=()=>window.ZEUS_AI_KEY&&window.ZEUS_AI_KEY.get?window.ZEUS_AI_KEY.get():'';
  const fmtC=c=>{const a=Math.abs(c),s=String(Math.floor(a/100)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+String(a%100).padStart(2,'0');return (c<0?'-':'')+s;};
  async function ask(task,payload){
-  const k=key(); if(!k)throw new Error('Δεν έχει οριστεί Gemini API key. Πατήστε «ΡΥΘΜΙΣΕΙΣ AI».');
-  if(!window.ZEUS_AI_KEY.consent())throw new Error('Πριν από την ανάλυση, ανοίξτε τις Ρυθμίσεις AI και επιβεβαιώστε ότι επιτρέπετε την αποστολή των ποσών στο Google Gemini.');
+  const k=key(); if(!k)throw new Error('Δεν έχει οριστεί Groq API key. Πατήστε «ΡΥΘΜΙΣΕΙΣ AI».');
+  if(!window.ZEUS_AI_KEY.consent())throw new Error('Πριν από την ανάλυση, ανοίξτε τις Ρυθμίσεις AI και επιβεβαιώστε ότι επιτρέπετε την αποστολή των ποσών στο Groq.');
   const prompt=`Είσαι ειδικός βοηθός λογιστικής συμφωνίας. Πρέπει να εξετάσεις προσεκτικά ΟΛΕΣ τις εγγραφές και να προτείνεις τις καλύτερες δυνατές αντιστοιχίσεις. Μην γράψεις επεξήγηση έξω από το JSON. Επέστρεψε αυστηρά ένα JSON object με arrays.\n\nTASK: ${task}\nRULES:\n- Χρησιμοποίησε αποκλειστικά τα IDs που δίνονται. Μην επινοήσεις ή αλλάξεις ID ή ποσό.\n- Κάθε εγγραφή μπορεί να χρησιμοποιηθεί το πολύ μία φορά σε αντιστοίχιση.\n- Ίδια ποσά σημαίνει ακριβώς ίδιο ποσό σε λεπτά, με το σωστό πρόσημο/κατεύθυνση.\n- Άθροισμα σημαίνει ακριβές άθροισμα σε λεπτά, όχι περίπου. Οι αρνητικές κινήσεις είναι κανονικές και πρέπει να συνυπολογίζονται.\n- Προτίμησε πρώτα ακριβή ζεύγη και μετά αθροίσματα. Απόφυγε διπλοχρήση εγγραφών. Αν υπάρχουν πολλαπλές επιλογές, διάλεξε εκείνη που εξηγεί περισσότερες εγγραφές με απλές ομάδες.\n- Αν δεν είσαι βέβαιος, άφησε την εγγραφή αταίριαστη. Μην κατασκευάσεις συμφωνία.\n- Επέστρεψε ΜΟΝΟ JSON.\n\nDATA:\n${JSON.stringify(payload)}`;
-  const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.1,responseMimeType:'application/json',maxOutputTokens:24000,thinkingConfig:{thinkingLevel:'high'}}})});
+  const response=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+k},body:JSON.stringify({model:MODEL,messages:[{role:'system',content:'Είσαι ειδικός βοηθός λογιστικής συμφωνίας. Ακολούθησε ακριβώς τις οδηγίες και επέστρεψε μόνο έγκυρο JSON.'},{role:'user',content:prompt}],temperature:0.1,response_format:{type:'json_object'},max_completion_tokens:24000})});
   let body={};try{body=await response.json()}catch(e){}
-  if(!response.ok){const m=body.error&&body.error.message||('HTTP '+response.status);if(response.status===429)throw new Error('Το δωρεάν όριο/ρυθμός κλήσεων του Gemini εξαντλήθηκε. Δοκιμάστε αργότερα ή ελέγξτε τα όρια στο AI Studio.');if(response.status===400||response.status===403)throw new Error('Το Gemini απέρριψε το αίτημα ή το API key: '+m);throw new Error(m)}
-  const text=(body.candidates||[]).flatMap(c=>c.content&&c.content.parts||[]).map(p=>p.text||'').join('\n');
-  if(!text)throw new Error('Το Gemini δεν επέστρεψε ανάλυση.');
+  if(!response.ok){const m=body.error&&body.error.message||('HTTP '+response.status);if(response.status===429)throw new Error('Το όριο ή ο ρυθμός κλήσεων του Groq εξαντλήθηκε. Ελέγξτε τα usage limits στο Groq Console ή δοκιμάστε αργότερα.');if(response.status===400||response.status===401||response.status===403)throw new Error('Το Groq απέρριψε το αίτημα ή το API key: '+m);throw new Error(m)}
+  const text=body.choices&&body.choices[0]&&body.choices[0].message&&body.choices[0].message.content||'';
+  if(!text)throw new Error('Το Groq δεν επέστρεψε ανάλυση.');
   let obj;try{obj=JSON.parse(text)}catch(e){const m=text.match(/\{[\s\S]*\}/);if(!m)throw new Error('Η απάντηση AI δεν ήταν έγκυρο JSON.');obj=JSON.parse(m[0])}
   return obj;
  }
@@ -1653,17 +1653,17 @@ window.ZEUS_AI = (function(){
  return {nexi,alpha,supplier,model:MODEL};
 })();
 
-// Replace the original local solver entry points with Gemini analysis.
+// Replace the original local solver entry points with Groq analysis.
 async function run(){
  note(''); const V=parseColumn($('viva').value,'V'),S=parseColumn($('soft').value,'S');$('cv').textContent=V.length;$('cs').textContent=S.length;
  if(!V.length&&!S.length)return note('Δεν υπάρχουν δεδομένα για έλεγχο.');
  $('go').disabled=true;setP(0);$('out').innerHTML='';
- try{note('Το Gemini εξετάζει τις εγγραφές και τους συνδυασμούς…');const res=await ZEUS_AI.nexi(V,S,+$('mk').value);LAST={V,S,res};render();setP(1);note('Ολοκληρώθηκε ανάλυση AI. Οι αριθμητικές πράξεις των αντιστοιχίσεων ελέγχθηκαν ανεξάρτητα.')}catch(e){note('Ο έλεγχος AI δεν ολοκληρώθηκε: '+e.message)}finally{$('go').disabled=false}
+ try{note('Το Groq AI εξετάζει τις εγγραφές και τους συνδυασμούς…');const res=await ZEUS_AI.nexi(V,S,+$('mk').value);LAST={V,S,res};render();setP(1);note('Ολοκληρώθηκε ανάλυση AI. Οι αριθμητικές πράξεις των αντιστοιχίσεων ελέγχθηκαν ανεξάρτητα.')}catch(e){note('Ο έλεγχος AI δεν ολοκληρώθηκε: '+e.message)}finally{$('go').disabled=false}
 }
 async function aRun(){
  aNote('');var V=aAlpha($('aal').value),S=aErp($('erp').value);aCounts();if(!V.length&&!S.length)return aNote('Δεν υπάρχουν δεδομένα για έλεγχο.');
  $('ago').disabled=true;aSetP(0);
- try{aNote('Το Gemini εξετάζει τις εγγραφές ALPHA και ERP…');var res=await ZEUS_AI.alpha(V,S,+$('amk').value);ALAST={V:V,S:S,res:res};aRender();aSetP(1);aNote('Ολοκληρώθηκε ανάλυση AI. Οι αντιστοιχίσεις ελέγχθηκαν για ακριβές ποσό και σωστή κατεύθυνση.')}catch(e){aNote('Ο έλεγχος AI δεν ολοκληρώθηκε: '+e.message)}finally{$('ago').disabled=false}
+ try{aNote('Το Groq AI εξετάζει τις εγγραφές ALPHA και ERP…');var res=await ZEUS_AI.alpha(V,S,+$('amk').value);ALAST={V:V,S:S,res:res};aRender();aSetP(1);aNote('Ολοκληρώθηκε ανάλυση AI. Οι αντιστοιχίσεις ελέγχθηκαν για ακριβές ποσό και σωστή κατεύθυνση.')}catch(e){aNote('Ο έλεγχος AI δεν ολοκληρώθηκε: '+e.message)}finally{$('ago').disabled=false}
 }
 // AI labels replace the old local-only confirmation language.
 const _oldRender=render;
