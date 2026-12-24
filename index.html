@@ -213,8 +213,8 @@ body[data-mode=alpha] .b-nexi,body:not([data-mode=alpha]) .b-alpha{display:none}
 <body data-mode="home">
 <nav class="nav" id="nav"><div class="nav-in">
 <div class="brand"><img id="navlogo" alt="Zeus Hotels & Resorts"><span class="b-nexi">NEXI <i>·</i> PROTEL</span><span class="b-alpha">ALPHA <i>·</i> ERP</span></div>
-<div class="chip"><span class="dot"></span>Τοπικός έλεγχος · Δεν αποστέλλονται δεδομένα</div>
-</div><div class="ptop"><i id="ptop"></i></div></nav>
+<div class="chip"><span class="dot"></span>AI · Τα ποσά αποστέλλονται στο Gemini κατά την εκτέλεση</div>
+<button class="btn" id="ai-open" type="button">ΡΥΘΜΙΣΕΙΣ AI</button></div><div class="ptop"><i id="ptop"></i></div></nav>
 
 <header class="hero" id="top">
 <div class="hero-bg" aria-hidden="true"></div>
@@ -228,7 +228,7 @@ body[data-mode=alpha] .b-nexi,body:not([data-mode=alpha]) .b-alpha{display:none}
 <button class="pick" data-m="nexi" aria-pressed="false"><b>NEXI – PROTEL</b><span>Η υπάρχουσα λειτουργία συμφωνίας</span></button>
 <button class="pick" data-m="alpha" aria-pressed="false"><b>ALPHA – ERP</b><span>Χρέωση και Πίστωση με πρόσημο</span></button>
 </div>
-<p class="note">Όλοι οι υπολογισμοί γίνονται τοπικά στον browser. Δεν αποστέλλονται δεδομένα πουθενά.</p>
+<p class="note">Οι αντιστοιχίσεις προτείνονται από AI. Τα ποσά αποστέλλονται στο Google Gemini μόνο όταν ξεκινά ο έλεγχος.</p>
 </div>
 <a class="cue" href="#steps" aria-label="Κύλιση προς τα κάτω"></a>
 </header>
@@ -240,7 +240,7 @@ body[data-mode=alpha] .b-nexi,body:not([data-mode=alpha]) .b-alpha{display:none}
 <h2 class="sh rv" id="fill">Τρία βήματα. Χωρίς χειροκίνητη αντιστοίχιση.</h2>
 <div class="steps">
 <article class="step rv" style="--d:0s"><b>01</b><h3>Εισάγετε τα ποσά</h3><p>Ένα ποσό ανά γραμμή, σε κάθε στήλη.</p></article>
-<article class="step rv" style="--d:.12s"><b>02</b><h3>Εκκινήστε τον έλεγχο</h3><p>Οι συνδυασμοί βρίσκονται τοπικά, χωρίς αποστολή δεδομένων.</p></article>
+<article class="step rv" style="--d:.12s"><b>02</b><h3>Εκκινήστε τον έλεγχο</h3><p>Το AI εξετάζει συνδυασμούς, με αριθμητική επαλήθευση των αποτελεσμάτων.</p></article>
 <article class="step rv" style="--d:.24s"><b>03</b><h3>Ελέγξτε και εξάγετε</h3><p>Επαληθευμένες αντιστοιχίσεις και αρχείο CSV.</p></article>
 </div>
 </section>
@@ -1500,19 +1500,21 @@ const V3 = (() => {
     $('v3out').scrollIntoView({behavior: 'smooth'});
   }
 
-  $('v3go').onclick = () => {
+  $('v3go').onclick = async () => {
     reset();
     const items = [], bad = [];
-    BOX.forEach(id => {
-      const p = V3.parse(val(id), id[0], +id[1]);
-      items.push(...p.items);
-      bad.push(...p.bad);
-    });
+    BOX.forEach(id => { const p = V3.parse(val(id), id[0], +id[1]); items.push(...p.items); bad.push(...p.bad); });
     if (!items.length) return msg('Δεν υπάρχουν ποσά για έλεγχο.');
-    LAST = V3.reconcile(items, +$('v3k').value);
-    LAST.bad = bad;
-    if (bad.length && LAST.status === 'green') LAST.status = 'orange';
-    render();
+    $('v3go').disabled = true;
+    try {
+      msg('Το Gemini εξετάζει τις δύο καρτέλες, τις αντίθετες χρεώσεις/πιστώσεις και τη συνολική διαφορά…');
+      LAST = await window.ZEUS_AI.supplier(items, +$('v3k').value);
+      LAST.bad = bad;
+      if (bad.length && LAST.status === 'green') LAST.status = 'orange';
+      render();
+      msg('Ολοκληρώθηκε ανάλυση AI. Κάθε ομάδα ελέγχθηκε για ακριβές μηδενικό καθαρό άθροισμα.');
+    } catch (e) { msg('Ο έλεγχος AI δεν ολοκληρώθηκε: ' + e.message); }
+    finally { $('v3go').disabled = false; }
   };
 
   const save = (data, name, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type})); a.download = name; a.click(); };
@@ -1548,5 +1550,128 @@ const V3 = (() => {
   if (tst) tst.textContent += ` · ZEUS V3: ${t.pass}/${t.total}${t.fail.length ? ' · ΑΠΟΤΥΧΙΑ: ' + t.fail.join(', ') : ''}`;
 })();
 </script>
+
+<style>
+#ai-modal{position:fixed;inset:0;z-index:9999;background:rgba(20,18,16,.58);display:none;align-items:center;justify-content:center;padding:18px}
+#ai-modal.open{display:flex}#ai-panel{width:min(560px,100%);background:#fff;color:#222;border-radius:20px;padding:24px;box-shadow:0 24px 80px #0004;max-height:90vh;overflow:auto}
+#ai-panel h2{margin:0 0 8px;font-size:22px}#ai-panel p{line-height:1.55;color:#555;font-size:13px}
+#ai-key{width:100%;box-sizing:border-box;padding:13px;border:1px solid #ccc;border-radius:10px;font:14px monospace;margin:8px 0}
+.ai-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.ai-consent{display:flex;gap:9px;align-items:flex-start;margin:14px 0;padding:12px;background:#fff8e9;border-radius:10px;font-size:13px;line-height:1.45}
+#ai-status{font-size:13px;margin-top:12px;min-height:20px;color:#444}#ai-status.ok{color:#168044}#ai-status.err{color:#b3261e}
+.ai-warning{padding:12px;background:#f5f2ee;border-radius:10px;font-size:12px!important}
+@media(max-width:560px){#ai-panel{padding:18px}.ai-actions .btn{flex:1}}
+</style>
+<div id="ai-modal" role="dialog" aria-modal="true" aria-labelledby="ai-title">
+ <div id="ai-panel">
+  <h2 id="ai-title">Σύνδεση τεχνητής νοημοσύνης</h2>
+  <p>Πάροχος: <b>Google Gemini 3.8 Flash</b>. Κάθε χρήστης εισάγει το δικό του API key.</p>
+  <label for="ai-key"><b>Gemini API Key</b></label>
+  <input id="ai-key" type="password" autocomplete="off" placeholder="Επικολλήστε το API key σας ή αφήστε κενό αν έχει αποθηκευτεί">
+  <div class="ai-actions">
+   <button class="btn btn-p" id="ai-save" type="button">ΑΠΟΘΗΚΕΥΣΗ ΣΕ ΑΥΤΗ ΤΗ ΣΥΣΚΕΥΗ</button>
+   <button class="btn" id="ai-test" type="button">ΔΟΚΙΜΗ ΣΥΝΔΕΣΗΣ</button>
+   <button class="btn" id="ai-clear" type="button">ΔΙΑΓΡΑΦΗ KEY</button>
+   <button class="btn" id="ai-close" type="button">ΚΛΕΙΣΙΜΟ</button>
+  </div>
+  <label class="ai-consent"><input id="ai-consent" type="checkbox"><span>Κατανοώ ότι κατά την εκτέλεση τα ποσά και οι γραμμές που εισάγω θα σταλούν στο Google Gemini για ανάλυση. Δεν θα εισάγω ονόματα πελατών, IBAN ή άλλα προσωπικά στοιχεία.</span></label>
+  <p class="ai-warning"><b>Ασφάλεια:</b> Το key αποθηκεύεται στο localStorage αυτού του browser και είναι προσβάσιμο από κώδικα της ιστοσελίδας. Αυτό είναι λύση πρωτοτύπου, όχι ασφαλής αρχιτεκτονική παραγωγής. Για δημόσια χρήση απαιτείται backend proxy. Στο δωρεάν πρόγραμμα η Google μπορεί να χρησιμοποιεί prompts/απαντήσεις για βελτίωση προϊόντων.</p>
+  <div id="ai-status" aria-live="polite"></div>
+ </div>
+</div>
+<script>
+(function(){
+ const $=id=>document.getElementById(id), KEY='zeus_gemini_api_key_v1';
+ const modal=$('ai-modal'), status=$('ai-status');
+ const saved=()=>{try{return localStorage.getItem(KEY)||''}catch(e){return ''}};
+ const getKey=()=>($('ai-key').value.trim()||saved());
+ const say=(t,c='')=>{status.textContent=t;status.className=c};
+ $('ai-open').addEventListener('click',()=>{modal.classList.add('open');$('ai-key').value='';$('ai-key').placeholder=saved()?'Υπάρχει αποθηκευμένο key — αφήστε κενό για χρήση του':'Επικολλήστε το API key σας';say(saved()?'Υπάρχει αποθηκευμένο API key σε αυτή τη συσκευή.':'Δεν έχει οριστεί API key.');});
+ $('ai-close').addEventListener('click',()=>modal.classList.remove('open'));
+ modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('open')});
+ $('ai-save').addEventListener('click',()=>{const k=$('ai-key').value.trim();if(!k)return say('Επικολλήστε πρώτα το API key.','err');try{localStorage.setItem(KEY,k);$('ai-key').value='';$('ai-key').placeholder='Το API key αποθηκεύτηκε σε αυτή τη συσκευή';say('Το API key αποθηκεύτηκε σε αυτή τη συσκευή.','ok')}catch(e){say('Δεν ήταν δυνατή η αποθήκευση στο browser.','err')}});
+ $('ai-clear').addEventListener('click',()=>{try{localStorage.removeItem(KEY)}catch(e){}$('ai-key').value='';$('ai-key').placeholder='Επικολλήστε το API key σας';say('Το αποθηκευμένο key διαγράφηκε από αυτή τη συσκευή.','ok')});
+ $('ai-test').addEventListener('click',async()=>{const k=getKey();if(!k)return say('Προσθέστε API key πρώτα.','err');say('Έλεγχος σύνδεσης…');try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{parts:[{text:'Απάντησε μόνο με τη λέξη OK.'}]}],generationConfig:{temperature:0,maxOutputTokens:8}})});const j=await r.json();if(!r.ok)throw new Error((j.error&&j.error.message)||('HTTP '+r.status));say('Η σύνδεση με το Gemini λειτουργεί.','ok')}catch(e){say('Αποτυχία σύνδεσης: '+e.message,'err')}});
+ window.ZEUS_AI_KEY={get:getKey,consent:()=>$('ai-consent').checked,has:saved};
+})();
+</script>
+
+
+<script>
+/* ZEUS AI RECONCILIATION — Gemini proposes mappings; the browser independently validates every amount and row use. */
+window.ZEUS_AI = (function(){
+ const MODEL='gemini-3.8-flash';
+ const key=()=>window.ZEUS_AI_KEY&&window.ZEUS_AI_KEY.get?window.ZEUS_AI_KEY.get():'';
+ const fmtC=c=>{const a=Math.abs(c),s=String(Math.floor(a/100)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+String(a%100).padStart(2,'0');return (c<0?'-':'')+s;};
+ async function ask(task,payload){
+  const k=key(); if(!k)throw new Error('Δεν έχει οριστεί Gemini API key. Πατήστε «ΡΥΘΜΙΣΕΙΣ AI».');
+  if(!window.ZEUS_AI_KEY.consent())throw new Error('Πριν από την ανάλυση, ανοίξτε τις Ρυθμίσεις AI και επιβεβαιώστε ότι επιτρέπετε την αποστολή των ποσών στο Google Gemini.');
+  const prompt=`Είσαι ειδικός βοηθός λογιστικής συμφωνίας. Πρέπει να εξετάσεις προσεκτικά ΟΛΕΣ τις εγγραφές και να προτείνεις τις καλύτερες δυνατές αντιστοιχίσεις. Μην γράψεις επεξήγηση έξω από το JSON. Επέστρεψε αυστηρά ένα JSON object με arrays.\n\nTASK: ${task}\nRULES:\n- Χρησιμοποίησε αποκλειστικά τα IDs που δίνονται. Μην επινοήσεις ή αλλάξεις ID ή ποσό.\n- Κάθε εγγραφή μπορεί να χρησιμοποιηθεί το πολύ μία φορά σε αντιστοίχιση.\n- Ίδια ποσά σημαίνει ακριβώς ίδιο ποσό σε λεπτά, με το σωστό πρόσημο/κατεύθυνση.\n- Άθροισμα σημαίνει ακριβές άθροισμα σε λεπτά, όχι περίπου. Οι αρνητικές κινήσεις είναι κανονικές και πρέπει να συνυπολογίζονται.\n- Προτίμησε πρώτα ακριβή ζεύγη και μετά αθροίσματα. Απόφυγε διπλοχρήση εγγραφών. Αν υπάρχουν πολλαπλές επιλογές, διάλεξε εκείνη που εξηγεί περισσότερες εγγραφές με απλές ομάδες.\n- Αν δεν είσαι βέβαιος, άφησε την εγγραφή αταίριαστη. Μην κατασκευάσεις συμφωνία.\n- Επέστρεψε ΜΟΝΟ JSON.\n\nDATA:\n${JSON.stringify(payload)}`;
+  const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+MODEL+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.1,responseMimeType:'application/json',maxOutputTokens:24000,thinkingConfig:{thinkingLevel:'high'}}})});
+  let body={};try{body=await response.json()}catch(e){}
+  if(!response.ok){const m=body.error&&body.error.message||('HTTP '+response.status);if(response.status===429)throw new Error('Το δωρεάν όριο/ρυθμός κλήσεων του Gemini εξαντλήθηκε. Δοκιμάστε αργότερα ή ελέγξτε τα όρια στο AI Studio.');if(response.status===400||response.status===403)throw new Error('Το Gemini απέρριψε το αίτημα ή το API key: '+m);throw new Error(m)}
+  const text=(body.candidates||[]).flatMap(c=>c.content&&c.content.parts||[]).map(p=>p.text||'').join('\n');
+  if(!text)throw new Error('Το Gemini δεν επέστρεψε ανάλυση.');
+  let obj;try{obj=JSON.parse(text)}catch(e){const m=text.match(/\{[\s\S]*\}/);if(!m)throw new Error('Η απάντηση AI δεν ήταν έγκυρο JSON.');obj=JSON.parse(m[0])}
+  return obj;
+ }
+ function mapIds(ids,by,label){if(!Array.isArray(ids))throw new Error('Μη έγκυρη λίστα '+label+' από το AI.');return ids.map(id=>{if(!by.has(id))throw new Error('Το AI επέστρεψε άγνωστο ID: '+id);return by.get(id)})}
+ function validatePartition(all,used,declared,label){
+  const seen=new Set(); for(const id of used){if(seen.has(id))throw new Error('Διπλή χρήση εγγραφής '+id+' από το AI.');seen.add(id)}
+  const expected=all.filter(x=>!seen.has(x.id)).map(x=>x.id).sort();
+  if(declared){const got=declared.slice().sort();if(JSON.stringify(expected)!==JSON.stringify(got))throw new Error('Το AI δεν κάλυψε σωστά τις εγγραφές της πλευράς '+label+'. Επαναλάβετε τον έλεγχο.')}
+  return all.filter(x=>!seen.has(x.id));
+ }
+ async function nexi(V,S,maxK){
+  const left=V.filter(x=>x.ok),right=S.filter(x=>x.ok),byV=new Map(left.map(x=>[x.id,x])),byS=new Map(right.map(x=>[x.id,x]));
+  const ai=await ask('NEXI – PROTEL. Η αριστερή πλευρά είναι NEXI και η δεξιά PROTEL. Βρες (1) ίδια ποσά ένα-προς-ένα και (2) ποσό NEXI που ισούται με άθροισμα 2 έως '+maxK+' εγγραφών PROTEL. Να συμπεριλάβεις αρνητικά ποσά και να κρατήσεις τις εγγραφές που δεν αντιστοιχίζονται. Δεν υπάρχει αντίστροφη κατηγορία PROTEL=άθροισμα NEXI σε αυτή τη λειτουργία.',{left:left.map(x=>({id:x.id,line:x.line,cents:x.c})),right:right.map(x=>({id:x.id,line:x.line,cents:x.c})),maxItemsPerSum:maxK,requiredOutput:{identical:[{leftId:'V0001',rightId:'S0001'}],matches:[{targetId:'V0002',sourceIds:['S0002','S0003']}]}});
+  const usedV=[],usedS=[],identical=[],matches=[];
+  for(const p of (ai.identical||[])){const v=byV.get(p.leftId),s=byS.get(p.rightId);if(!v||!s||v.c!==s.c)throw new Error('Μη έγκυρη αντιστοίχιση ίδιων ποσών που πρότεινε το AI.');usedV.push(v.id);usedS.push(s.id);identical.push({v,s})}
+  for(const m of (ai.matches||[])){const t=byV.get(m.targetId);if(!t)throw new Error('Άγνωστη γραμμή NEXI από το AI.');const items=mapIds(m.sourceIds,byS,'PROTEL');if(items.length<2||items.length>maxK||items.reduce((a,x)=>a+x.c,0)!==t.c)throw new Error('Μια πράξη NEXI–PROTEL δεν ισούται ακριβώς με το ποσό-στόχο. Δεν εμφανίστηκε ως συμφωνία.');usedV.push(t.id);usedS.push(...items.map(x=>x.id));matches.push({target:t,items,alt:[],verified:true,over:false})}
+  const unV=validatePartition(left,usedV,null,'NEXI'),unS=validatePartition(right,usedS,null,'PROTEL');
+  return {identical,matches,exhausted:0,unV:unV.concat(V.filter(x=>!x.ok)),unS:unS.concat(S.filter(x=>!x.ok)),ai:true};
+ }
+ async function alpha(V,S,maxK){
+  const left=V.filter(x=>x.ok&&x.dir),right=S.filter(x=>x.ok&&x.dir),byV=new Map(left.map(x=>[x.id,x])),byS=new Map(right.map(x=>[x.id,x]));
+  const ai=await ask('ALPHA – ERP. Αριστερά ALPHA, δεξιά ERP. Χ ALPHA αντιστοιχεί ΜΟΝΟ σε Πίστωση ERP (J), Π ALPHA ΜΟΝΟ σε Χρέωση ERP (I). Στο εσωτερικό πεδίο dir, C σημαίνει Χ ALPHA ↔ Πίστωση J, D σημαίνει Π ALPHA ↔ Χρέωση I. Βρες ίδια ποσά, ALPHA ίσο με άθροισμα ERP, ΚΑΙ ERP ίσο με άθροισμα ALPHA. Για κάθε άθροισμα 2 έως '+maxK+' εγγραφές, όλες στην ίδια κατεύθυνση. Κάθε εγγραφή μόνο μία φορά.',{left:left.map(x=>({id:x.id,line:x.line,cents:x.c,dir:x.dir,sign:x.dir==='C'?'Χ':'Π'})),right:right.map(x=>({id:x.id,line:x.line,cents:x.c,dir:x.dir,side:x.dir==='D'?'Χρέωση (I)':'Πίστωση (J)'})),maxItemsPerSum:maxK,requiredOutput:{identical:[{leftId:'V0001',rightId:'S0001'}],leftToRight:[{targetId:'V0002',sourceIds:['S0002','S0003']}],rightToLeft:[{targetId:'S0004',sourceIds:['V0003','V0004']}]}});
+  const usedV=[],usedS=[],identical=[],matches=[];
+  for(const p of (ai.identical||[])){const v=byV.get(p.leftId),s=byS.get(p.rightId);if(!v||!s||v.c!==s.c||v.dir!==s.dir)throw new Error('Παραβίαση κανόνα Χ↔J / Π↔I σε ίδια ποσά.');usedV.push(v.id);usedS.push(s.id);identical.push({v:{id:v.id,line:v.line,c:v.c},s:{id:s.id,line:s.line,c:s.c}})}
+  for(const m of (ai.leftToRight||[])){const t=byV.get(m.targetId);if(!t)throw new Error('Άγνωστη εγγραφή ALPHA.');const items=mapIds(m.sourceIds,byS,'ERP');if(items.length<2||items.length>maxK||items.some(x=>x.dir!==t.dir)||items.reduce((a,x)=>a+x.c,0)!==t.c)throw new Error('Μη έγκυρο άθροισμα ALPHA = ERP ή λάθος κατεύθυνση.');usedV.push(t.id);usedS.push(...items.map(x=>x.id));matches.push({target:{id:t.id,line:t.line,c:t.c},items:items.map(x=>({id:x.id,line:x.line,c:x.c})),alt:[],verified:true,over:false,side:'V'})}
+  for(const m of (ai.rightToLeft||[])){const t=byS.get(m.targetId);if(!t)throw new Error('Άγνωστη εγγραφή ERP.');const items=mapIds(m.sourceIds,byV,'ALPHA');if(items.length<2||items.length>maxK||items.some(x=>x.dir!==t.dir)||items.reduce((a,x)=>a+x.c,0)!==t.c)throw new Error('Μη έγκυρο άθροισμα ERP = ALPHA ή λάθος κατεύθυνση.');usedS.push(t.id);usedV.push(...items.map(x=>x.id));matches.push({target:{id:t.id,line:t.line,c:t.c},items:items.map(x=>({id:x.id,line:x.line,c:x.c})),alt:[],verified:true,over:false,side:'S'})}
+  const unV=validatePartition(left,usedV,null,'ALPHA'),unS=validatePartition(right,usedS,null,'ERP');
+  return {identical,matches,exhausted:0,unV:unV.concat(V.filter(x=>!x.ok||!x.dir).map(x=>({id:x.id,line:x.line,c:x.c,txt:x.txt}))),unS:unS.concat(S.filter(x=>!x.ok||!x.dir).map(x=>({id:x.id,line:x.line,c:x.c}))),ai:true};
+ }
+ async function supplier(items,maxK){
+  const ai=await ask('ΣΥΜΦΩΝΙΑ ΚΑΡΤΕΛΩΝ. A=δική μας καρτέλα, B=καρτέλα προμηθευτή. Οι χρεώσεις και πιστώσεις των δύο καρτελών έχουν αντίθετη επίδραση: A debit (col 0) e=+c, A credit (col 1) e=-c, B debit e=+c, B credit e=-c. Βρες ομάδες αντιστοίχισης που περιέχουν τουλάχιστον μία εγγραφή A και μία B και έχουν ακριβές καθαρό άθροισμα e=0. Οι ομάδες μπορούν να έχουν 2 έως '+maxK+' εγγραφές. Μετά, από τις εγγραφές που έμειναν, βρες αν υπάρχει σύνολο εγγραφών ΜΟΝΟ από μία καρτέλα (A ή B), έως '+maxK+' εγγραφές, με άθροισμα e ίσο με το συνολικό καθαρό υπόλοιπο T όλων των εγγραφών. Αυτό το σύνολο είναι E και παραμένει unmatched, χρησιμοποιείται μόνο για εξήγηση της διαφοράς. Αν T=0 επέστρεψε E=[] . Αν δεν υπάρχει, E=null. Κάθε εγγραφή ανήκει σε το πολύ μία ομάδα.',{items:items.map(x=>({id:x.id,card:x.card,col:x.col,side:x.col===0?'Χρέωση':'Πίστωση',row:x.row,cents:x.c,e:x.e})),maxItemsPerGroup:maxK,requiredOutput:{groups:[['A0:1','B1:1']],E:['A0:2']}});
+  const by=new Map(items.map(x=>[x.id,x])),used=new Set(),groups=[];
+  for(const ids of (ai.groups||[])){const g=mapIds(ids,by,'καρτέλας');if(g.length<2||g.length>maxK||!g.some(x=>x.card==='A')||!g.some(x=>x.card==='B')||g.reduce((a,x)=>a+x.e,0)!==0)throw new Error('Μια ομάδα καρτελών δεν έχει ακριβές μηδενικό καθαρό άθροισμα ή δεν περιλαμβάνει και τις δύο καρτέλες.');g.forEach(x=>{if(used.has(x.id))throw new Error('Διπλή χρήση εγγραφής '+x.id);used.add(x.id)});groups.push(g)}
+  const unmatched=items.filter(x=>!used.has(x.id)),T=items.reduce((a,x)=>a+x.e,0);let E=null;
+  if(T===0){E=[]}else if(Array.isArray(ai.E)){E=mapIds(ai.E,by,'προσαρμογής');if(E.some(x=>used.has(x.id))||!E.length||E.length>maxK||new Set(E.map(x=>x.card)).size!==1||E.some(x=>!unmatched.some(u=>u.id===x.id))||E.reduce((a,x)=>a+x.e,0)!==T)throw new Error('Η προτεινόμενη εξήγηση διαφοράς δεν είναι έγκυρη.');} 
+  const balA=items.filter(x=>x.card==='A').reduce((a,x)=>a+x.e,0),balB=items.filter(x=>x.card==='B').reduce((a,x)=>a+x.e,0),sumE=E?E.reduce((a,x)=>a+x.e,0):0,supC=-balB,adj=balA-sumE,F=adj-supC;
+  const status=T!==0&&!E?'red':(T===0&&unmatched.length===0?'green':'orange');
+  return {pool:items,groups,alts:groups.map(()=>0),unmatched,E,T,balA,balB,supC,sumE,adj,F,status,cut:false,ai:true};
+ }
+ return {nexi,alpha,supplier,model:MODEL};
+})();
+
+// Replace the original local solver entry points with Gemini analysis.
+async function run(){
+ note(''); const V=parseColumn($('viva').value,'V'),S=parseColumn($('soft').value,'S');$('cv').textContent=V.length;$('cs').textContent=S.length;
+ if(!V.length&&!S.length)return note('Δεν υπάρχουν δεδομένα για έλεγχο.');
+ $('go').disabled=true;setP(0);$('out').innerHTML='';
+ try{note('Το Gemini εξετάζει τις εγγραφές και τους συνδυασμούς…');const res=await ZEUS_AI.nexi(V,S,+$('mk').value);LAST={V,S,res};render();setP(1);note('Ολοκληρώθηκε ανάλυση AI. Οι αριθμητικές πράξεις των αντιστοιχίσεων ελέγχθηκαν ανεξάρτητα.')}catch(e){note('Ο έλεγχος AI δεν ολοκληρώθηκε: '+e.message)}finally{$('go').disabled=false}
+}
+async function aRun(){
+ aNote('');var V=aAlpha($('aal').value),S=aErp($('erp').value);aCounts();if(!V.length&&!S.length)return aNote('Δεν υπάρχουν δεδομένα για έλεγχο.');
+ $('ago').disabled=true;aSetP(0);
+ try{aNote('Το Gemini εξετάζει τις εγγραφές ALPHA και ERP…');var res=await ZEUS_AI.alpha(V,S,+$('amk').value);ALAST={V:V,S:S,res:res};aRender();aSetP(1);aNote('Ολοκληρώθηκε ανάλυση AI. Οι αντιστοιχίσεις ελέγχθηκαν για ακριβές ποσό και σωστή κατεύθυνση.')}catch(e){aNote('Ο έλεγχος AI δεν ολοκληρώθηκε: '+e.message)}finally{$('ago').disabled=false}
+}
+// AI labels replace the old local-only confirmation language.
+const _oldRender=render;
+render=function(){_oldRender();const p=$('out').querySelector('p');if(p)p.innerHTML='Κατάσταση: <span class="ok">AI · ΑΡΙΘΜΗΤΙΚΑ ΕΛΕΓΜΕΝΟ</span>';if(LAST){const sum=a=>a.filter(x=>x.ok).reduce((t,x)=>t+x.c,0),n=sum(LAST.V),s=sum(LAST.S),d=n-s;const el=document.createElement('div');el.className='st';el.innerHTML='<b>'+fmt(d)+'</b><span>Καθαρή διαφορά NEXI − PROTEL (€)</span>';const stats=$('out').querySelector('.stats');if(stats)stats.appendChild(el);}};
+const _oldARender=aRender;
+aRender=function(){_oldARender();const p=$('aout').querySelector('p');if(p)p.innerHTML='Κατάσταση: <span class="ok">AI · ΑΡΙΘΜΗΤΙΚΑ ΕΛΕΓΜΕΝΟ</span>';if(ALAST){const net=a=>a.filter(x=>x.ok&&x.dir).reduce((t,x)=>t+(x.dir==='D'?x.c:-x.c),0),v=net(ALAST.V),s=net(ALAST.S),d=v-s;const el=document.createElement('div');el.className='st';el.innerHTML='<b>'+fmt(d)+'</b><span>Καθαρή διαφορά ALPHA − ERP (€)</span>';const stats=$('aout').querySelector('.stats');if(stats)stats.appendChild(el);}};
+$('go').onclick=run;$('rep').onclick=run;$('ago').onclick=aRun;$('arep').onclick=aRun;
+</script>
+
 </body>
 </html>
